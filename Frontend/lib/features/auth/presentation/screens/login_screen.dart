@@ -224,15 +224,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
-                            '9801234567 / password123 (Sujana)',
+                            '9841000001 / SujanaPassword123! (Sujana)',
                             style: theme.textTheme.bodySmall,
                           ),
                           Text(
-                            '9812345678 / password123 (Triyog)',
+                            '9841000002 / TriyogPassword123! (Triyog)',
                             style: theme.textTheme.bodySmall,
                           ),
                           Text(
-                            '9823456789 / password123 (Rasmi)',
+                            '9841000003 / RasmiPassword123! (Rasmi)',
                             style: theme.textTheme.bodySmall,
                           ),
                         ],
