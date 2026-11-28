@@ -31,7 +31,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final repository = ref.read(membershipRepositoryProvider);
       final membership = await repository.selectPlan(widget.plan.code);
       final orderId = await repository.createPaymentOrder(membership.id);
-      final checkout = await repository.initiateKhaltiCheckout(orderId);
+      final checkout = await repository.initiateEsewaCheckout(orderId);
       final paymentUri = Uri.tryParse(checkout.paymentUrl);
       if (paymentUri == null || !paymentUri.hasScheme) {
         throw const FormatException('The payment URL is invalid.');
@@ -43,14 +43,18 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         mode: LaunchMode.externalApplication,
       );
       if (!launched) {
-        throw StateError('Could not open Khalti checkout.');
+        throw StateError('Could not open eSewa checkout.');
       }
       setState(() {
         _attemptReference = checkout.attemptReference;
         _paymentUrl = checkout.paymentUrl;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) {
+        final message = membershipErrorMessage(error);
+        setState(() => _error = message);
+        await _showErrorDialog(message);
+      }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -64,7 +68,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       mode: LaunchMode.externalApplication,
     );
     if (!launched && mounted) {
-      setState(() => _error = 'Could not open Khalti checkout.');
+      setState(() => _error = 'Could not open eSewa checkout.');
     }
   }
 
@@ -107,10 +111,43 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         ),
       );
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) {
+        final message = membershipErrorMessage(error);
+        setState(() => _error = message);
+        await _showErrorDialog(message);
+      }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
+  }
+
+  Future<void> _showErrorDialog(String message) async {
+    final isSessionExpired = message.toLowerCase().contains(
+      'session has expired',
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(
+          isSessionExpired ? Icons.lock_outline : Icons.error_outline,
+          color: Theme.of(dialogContext).colorScheme.error,
+        ),
+        title: Text(
+          isSessionExpired ? 'Sign in Required' : 'Payment Could Not Start',
+        ),
+        content: Text(message, textAlign: TextAlign.center),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              if (isSessionExpired) context.go('/login');
+            },
+            child: Text(isSessionExpired ? 'Sign In' : 'OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -153,22 +190,22 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          Card(
+          const Card(
             child: ListTile(
-              leading: const Icon(Icons.account_balance_wallet_outlined),
-              title: const Text('Khalti'),
-              subtitle: const Text('Secure checkout through Khalti'),
+              leading: Icon(Icons.account_balance_wallet_outlined),
+              title: Text('eSewa test checkout'),
+              subtitle: Text('Sandbox payment using the EPAYTEST merchant'),
             ),
           ),
           if (_attemptReference != null) ...[
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Complete the payment in Khalti, return here, then verify it.',
+              'Complete the payment in the eSewa test environment, return here, then verify it.',
               style: theme.textTheme.bodyMedium,
             ),
             TextButton(
               onPressed: _isProcessing ? null : _reopenCheckout,
-              child: const Text('Open Khalti checkout again'),
+              child: const Text('Open eSewa checkout again'),
             ),
           ],
           if (_error != null) ...[
@@ -190,7 +227,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ? const CircularProgressIndicator()
                 : Text(
                     _attemptReference == null
-                        ? 'Continue with Khalti'
+                        ? 'Continue with eSewa'
                         : 'Verify Payment',
                   ),
           ),

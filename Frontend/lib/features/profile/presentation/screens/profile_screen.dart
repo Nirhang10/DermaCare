@@ -124,20 +124,27 @@ class ProfileScreen extends ConsumerWidget {
                   _MenuTile(
                     icon: Icons.privacy_tip_outlined,
                     title: 'Privacy Policy',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Opening privacy policy...')),
-                      );
-                    },
+                    onTap: () => _showPolicyDialog(
+                      context,
+                      'Privacy Policy',
+                      'DermaCare protects your account and health information. '
+                          'Medical profile data is used to provide routines, '
+                          'consultations, prescriptions, and relevant reminders. '
+                          'Do not share your account password. You can delete '
+                          'your account and request data deletion from Settings.',
+                    ),
                   ),
                   _MenuTile(
                     icon: Icons.description_outlined,
                     title: 'Terms of Service',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Opening terms of service...')),
-                      );
-                    },
+                    onTap: () => _showPolicyDialog(
+                      context,
+                      'Terms of Service',
+                      'DermaCare provides educational skincare guidance and '
+                          'appointment tools. It is not a substitute for urgent '
+                          'medical care or an in-person diagnosis. Consult a '
+                          'licensed dermatologist for persistent or severe symptoms.',
+                    ),
                   ),
                   _MenuTile(
                     icon: Icons.info_outline,
@@ -156,7 +163,9 @@ class ProfileScreen extends ConsumerWidget {
                         context: context,
                         builder: (context) => AlertDialog(
                           title: const Text('Logout'),
-                          content: const Text('Are you sure you want to logout?'),
+                          content: const Text(
+                            'Are you sure you want to logout?',
+                          ),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(context, false),
@@ -193,6 +202,26 @@ class ProfileScreen extends ConsumerWidget {
             ),
     );
   }
+}
+
+Future<void> _showPolicyDialog(
+  BuildContext context,
+  String title,
+  String content,
+) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(child: Text(content)),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _SectionTitle extends StatelessWidget {

@@ -64,6 +64,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         default=False,
         help_text="Designates whether the user has completed medical onboarding",
     )
+    appointment_credit_paisa = models.PositiveIntegerField(
+        default=500000,
+        help_text="Non-withdrawable appointment credit in NPR paisa (Rs 5,000 initial grant).",
+    )
     is_active = models.BooleanField(
         default=True,
         help_text="Designates whether this user account is active",

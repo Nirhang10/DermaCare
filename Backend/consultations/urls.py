@@ -3,6 +3,7 @@
 from django.urls import path
 
 from consultations.views import (
+    AppointmentCreditBalanceView,
     AppointmentDetailView,
     AppointmentListView,
     AppointmentVideoTokenView,
@@ -18,6 +19,7 @@ from consultations.views import (
 app_name = "consultations"
 
 urlpatterns = [
+    path("credits/", AppointmentCreditBalanceView.as_view(), name="credit_balance"),
     # Doctor profiles & availability slots
     path("doctors/", DoctorListView.as_view(), name="doctor_list"),
     path("doctors/<uuid:doctor_id>/", DoctorDetailView.as_view(), name="doctor_detail"),

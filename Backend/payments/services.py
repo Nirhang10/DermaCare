@@ -4,7 +4,8 @@ import logging
 import uuid
 from datetime import timedelta
 
-from django.core.exceptions import ValidationError
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
@@ -24,6 +25,7 @@ from payments.models import (
 )
 
 logger = logging.getLogger(__name__)
+User = get_user_model()
 
 
 def get_gateway_adapter(gateway: str) -> BasePaymentGateway:
@@ -44,6 +46,11 @@ def create_payment_order(
     idempotency_key: str | None = None,
 ) -> PaymentOrder:
     """Create a payment order with client/server idempotency key."""
+    if order_type == OrderType.CREDIT_TOP_UP and amount_paisa != 500000:
+        raise ValidationError(
+            {"amount_paisa": ["Appointment credit top-ups must be exactly Rs 5,000."]}
+        )
+
     if not idempotency_key:
         idempotency_key = f"ord_idemp_{uuid.uuid4()}"
 
@@ -127,6 +134,8 @@ def verify_payment_attempt(
         raise ValidationError(
             {"reference": [f"No payment attempt found for reference '{attempt_reference}'."]}
         )
+    if actor is not None and actor.pk != attempt.order.user_id:
+        raise PermissionDenied("You are not authorized to verify this payment.")
 
     # 1. Replay Safety Check
     if attempt.status == AttemptStatus.SUCCESS and attempt.order.status == OrderStatus.PAID:
@@ -187,6 +196,16 @@ def verify_payment_attempt(
                 "Membership %s activated following verified payment %s",
                 order.membership.id,
                 attempt.id,
+            )
+
+        if order.order_type == OrderType.CREDIT_TOP_UP:
+            user = User.objects.select_for_update().get(pk=order.user_id)
+            user.appointment_credit_paisa += order.amount_paisa
+            user.save(update_fields=["appointment_credit_paisa", "updated_at"])
+            logger.info(
+                "Appointment credit top-up paid: user_id=%s, amount_paisa=%s",
+                user.id,
+                order.amount_paisa,
             )
 
         return True, attempt

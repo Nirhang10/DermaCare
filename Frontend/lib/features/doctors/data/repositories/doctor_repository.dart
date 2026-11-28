@@ -121,29 +121,54 @@ class ApiRequestException implements Exception {
 
   factory ApiRequestException.fromDio(DioException error) {
     final data = error.response?.data;
-    String? message;
-    if (data is Map) {
-      message = _optionalString(
-        data['detail'] ?? data['message'] ?? data['error'],
-      );
-      if (message == null) {
-        for (final value in data.values) {
-          if (value is List && value.isNotEmpty) {
-            message = value.first.toString();
-            break;
-          }
-        }
-      }
-    }
-    return ApiRequestException(
-      message ??
-          error.message ??
-          'The request could not be completed. Please try again.',
-    );
+    final message = _extractApiMessage(data);
+    return ApiRequestException(message);
   }
 
   @override
   String toString() => message;
+}
+
+String _extractApiMessage(Object? data) {
+  if (data is Map) {
+    final nestedError = data['error'];
+    if (nestedError is Map) {
+      final nestedMessage = _optionalString(nestedError['message']);
+      if (nestedMessage != null &&
+          nestedMessage != 'Validation failed for the submitted data.') {
+        return nestedMessage;
+      }
+
+      final details = nestedError['details'];
+      final detailMessage = _extractDetailMessage(details);
+      if (detailMessage != null) return detailMessage;
+    }
+
+    final topLevelMessage = _optionalString(data['detail'] ?? data['message']);
+    if (topLevelMessage != null) return topLevelMessage;
+
+    final directDetail = _extractDetailMessage(data);
+    if (directDetail != null) return directDetail;
+  }
+
+  return 'The request could not be completed. Please try again.';
+}
+
+String? _extractDetailMessage(Object? details) {
+  if (details is Map) {
+    for (final value in details.values) {
+      final message = _extractDetailMessage(value);
+      if (message != null) return message;
+    }
+  } else if (details is List) {
+    for (final value in details) {
+      final message = _extractDetailMessage(value);
+      if (message != null) return message;
+    }
+  } else if (details is String && details.trim().isNotEmpty) {
+    return details.trim();
+  }
+  return null;
 }
 
 DoctorSpecialty _parseSpecialty(String value) {

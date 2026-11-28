@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/constants.dart';
@@ -8,17 +9,44 @@ final localStorageServiceProvider = Provider<LocalStorageService>((ref) {
   return LocalStorageService.inMemory();
 });
 
+final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
+  ThemeModeNotifier.new,
+);
+
+class ThemeModeNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() {
+    final storage = ref.watch(localStorageServiceProvider);
+    return storage.getDarkMode() == true ? ThemeMode.dark : ThemeMode.light;
+  }
+
+  void setDarkMode(bool isDarkMode) {
+    state = isDarkMode ? ThemeMode.dark : ThemeMode.light;
+  }
+}
+
 /// Local storage service for non-sensitive data
 /// Uses shared_preferences for persistent storage or in-memory map as fallback
 class LocalStorageService {
   LocalStorageService(this._prefs) : _inMemoryMap = null;
 
   LocalStorageService.inMemory()
-      : _prefs = null,
-        _inMemoryMap = <String, Object>{};
+    : _prefs = null,
+      _inMemoryMap = <String, Object>{};
 
   final SharedPreferences? _prefs;
   final Map<String, Object>? _inMemoryMap;
+
+  Future<bool> setBool(String key, bool value) async {
+    if (_prefs != null) return await _prefs.setBool(key, value);
+    _inMemoryMap?[key] = value;
+    return true;
+  }
+
+  bool getBool(String key, {bool defaultValue = false}) {
+    if (_prefs != null) return _prefs.getBool(key) ?? defaultValue;
+    return (_inMemoryMap?[key] as bool?) ?? defaultValue;
+  }
 
   // Theme mode
   Future<bool> setDarkMode(bool isDark) async {
@@ -58,8 +86,10 @@ class LocalStorageService {
     required DateTime timestamp,
   }) async {
     if (_prefs != null) {
-      final success1 =
-          await _prefs.setBool(StorageKeys.privacyConsentGiven, given);
+      final success1 = await _prefs.setBool(
+        StorageKeys.privacyConsentGiven,
+        given,
+      );
       final success2 = await _prefs.setString(
         StorageKeys.privacyConsentTimestamp,
         timestamp.toIso8601String(),
@@ -67,8 +97,8 @@ class LocalStorageService {
       return success1 && success2;
     }
     _inMemoryMap?[StorageKeys.privacyConsentGiven] = given;
-    _inMemoryMap?[StorageKeys.privacyConsentTimestamp] =
-        timestamp.toIso8601String();
+    _inMemoryMap?[StorageKeys.privacyConsentTimestamp] = timestamp
+        .toIso8601String();
     return true;
   }
 

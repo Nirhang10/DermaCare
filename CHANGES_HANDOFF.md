@@ -228,6 +228,9 @@ these related changes:
 
 ## Worktree cautions / next steps
 
+- SQLite is the configured database for the current development phase.
+  Django stores it in `Backend/db.sqlite3`; keep migration files and run
+  `python manage.py migrate` after pulling schema changes.
 - The working tree was already broadly dirty from the conversation's earlier
   requests and remains so. Do not run destructive reset/checkout commands or
   discard changes without inspecting them.

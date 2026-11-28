@@ -55,6 +55,19 @@ cd Backend
 
 The development settings use SQLite by default, so no separate database setup is needed.
 
+Every account starts with Rs 5,000 in non-withdrawable appointment credit. The
+database migration grants this balance to existing accounts, and newly created
+accounts receive it automatically. Active membership consultation entitlements
+are used first; fees are deducted from this balance when plan consultations are
+unavailable. Credit-funded appointments cancelled at least two hours in advance
+are refunded.
+Membership checkout and Rs 5,000 appointment-credit top-ups use the eSewa
+EPAYTEST sandbox; payments must be verified in the app after returning from checkout.
+
+Product scanning supports photo capture/gallery upload and visible label text. Set
+`OPENAI_API_KEY` in `Backend/.env` to enable OpenAI vision analysis. Without a key,
+the app uses its built-in offline skincare ingredient analyzer.
+
 ### Frontend
 
 In another terminal:
@@ -69,7 +82,7 @@ You can use `flutter run -d chrome` for the web app, or `flutter run` for a conn
 
 ## Optional Docker backend
 
-Docker Compose starts the backend with PostgreSQL and Redis, as well as MinIO:
+Docker Compose starts the SQLite-backed backend with Redis and MinIO:
 
 ```powershell
 docker compose up --build -d

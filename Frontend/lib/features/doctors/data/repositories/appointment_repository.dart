@@ -10,6 +10,81 @@ class AppointmentRepository {
 
   final ApiClient _apiClient;
 
+  Future<String> createCreditTopUpOrder() async {
+    try {
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        '/payments/orders/create/',
+        data: {
+          'order_type': 'credit_top_up',
+          'amount_paisa': 500000,
+        },
+      );
+      final orderId = _optionalString(_asMap(response.data)['id']);
+      if (orderId == null) {
+        throw const FormatException('The eSewa order response has no ID.');
+      }
+      return orderId;
+    } on DioException catch (error) {
+      throw ApiRequestException.fromDio(error);
+    }
+  }
+
+  Future<AppointmentCreditCheckout> initiateCreditTopUpCheckout(
+    String orderId,
+  ) async {
+    try {
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        '/payments/checkout/initiate/',
+        data: {'order_id': orderId, 'gateway': 'esewa'},
+      );
+      final data = _asMap(response.data);
+      final checkoutUrl = _optionalString(data['checkout_url']);
+      final reference = _optionalString(data['transaction_uuid']);
+      if (checkoutUrl == null || reference == null) {
+        throw const FormatException(
+          'The eSewa response is missing its checkout URL or transaction reference.',
+        );
+      }
+      return AppointmentCreditCheckout(
+        checkoutUrl: checkoutUrl,
+        attemptReference: reference,
+      );
+    } on DioException catch (error) {
+      throw ApiRequestException.fromDio(error);
+    }
+  }
+
+  Future<bool> verifyCreditTopUp(String attemptReference) async {
+    try {
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        '/payments/verify/',
+        data: {'attempt_reference': attemptReference},
+      );
+      final verified = _asMap(response.data)['is_verified'];
+      return verified == true;
+    } on DioException catch (error) {
+      throw ApiRequestException.fromDio(error);
+    }
+  }
+
+  Future<int> getCreditBalancePaisa() async {
+    try {
+      final response = await _apiClient.get<Map<String, dynamic>>(
+        '/consultations/credits/',
+      );
+      final data = _asMap(response.data);
+      final balance = data['balance_paisa'];
+      if (balance is! num) {
+        throw const FormatException(
+          'The appointment credit balance must be a number.',
+        );
+      }
+      return balance.toInt();
+    } on DioException catch (error) {
+      throw ApiRequestException.fromDio(error);
+    }
+  }
+
   Future<List<Appointment>> getAppointments() async {
     try {
       final response = await _apiClient.get<List<dynamic>>(
@@ -84,6 +159,16 @@ class AppointmentRepository {
       throw ApiRequestException.fromDio(error);
     }
   }
+}
+
+class AppointmentCreditCheckout {
+  const AppointmentCreditCheckout({
+    required this.checkoutUrl,
+    required this.attemptReference,
+  });
+
+  final String checkoutUrl;
+  final String attemptReference;
 }
 
 class AppointmentData {

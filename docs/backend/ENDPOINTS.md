@@ -78,6 +78,8 @@ ReDoc Documentation: `/api/redoc/`
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/payments/orders/create/` | IsAuthenticated + Consent | Create payment order with client idempotency key. |
 | `POST` | `/api/v1/payments/checkout/initiate/` | IsAuthenticated + Consent | Initiate gateway checkout for eSewa (ePay v2 form) or Khalti (pidx URL). |
+| `GET` | `/api/v1/payments/esewa/checkout/{token}/` | Signed short-lived link | Render the signed eSewa form for browser-based sandbox checkout. |
+| `GET` | `/api/v1/payments/esewa/return/` | AllowAny | Return page instructing the user to verify payment in the app. |
 | `POST` | `/api/v1/payments/verify/` | IsAuthenticated | Authoritative server-to-server verification; activates membership upon gateway success. |
 | `POST` | `/api/v1/payments/webhook/{gateway}/` | AllowAny | Replay-safe gateway webhook / IPN handler with server lookup. |
 | `GET` | `/api/v1/payments/orders/{order_id}/` | IsAuthenticated | Retrieve payment order status, amount in paisa, and attempt history. |
@@ -88,11 +90,12 @@ ReDoc Documentation: `/api/redoc/`
 | `GET` | `/api/v1/consultations/doctors/` | AllowAny | List verified dermatologists (supports specialty and search filters). |
 | `GET` | `/api/v1/consultations/doctors/{id}/` | AllowAny | Get doctor profile, experience, fees, hospital affiliation, and languages. |
 | `GET` | `/api/v1/consultations/doctors/{id}/slots/` | AllowAny | List unbooked availability slots for doctor on a specific date in Asia/Kathmandu. |
+| `GET` | `/api/v1/consultations/credits/` | IsAuthenticated | Get the current user's appointment credit in NPR paisa and rupees. |
 | `POST` | `/api/v1/consultations/slots/create/` | IsAuthenticated (Doctor/Admin) | Create availability slot. |
-| `POST` | `/api/v1/consultations/book/` | IsAuthenticated + Consent | Book appointment with transactional `select_for_update` row lock and entitlement deduction. |
+| `POST` | `/api/v1/consultations/book/` | IsAuthenticated + Consent | Book appointment with transactional `select_for_update` row lock, using membership entitlement first and appointment credit as fallback. |
 | `GET` | `/api/v1/consultations/appointments/` | IsAuthenticated | List appointments for patient or dermatologist. |
 | `GET` | `/api/v1/consultations/appointments/{id}/` | IsAuthenticated | Get appointment details, doctor info, symptoms, and room channel. |
-| `POST` | `/api/v1/consultations/appointments/{id}/cancel/` | IsAuthenticated | Cancel appointment, releases slot, restores entitlement if > 2h before start. |
+| `POST` | `/api/v1/consultations/appointments/{id}/cancel/` | IsAuthenticated | Cancel appointment, releases slot, and refunds credit or restores membership entitlement if > 2h before start. |
 | `POST` | `/api/v1/consultations/appointments/{id}/reschedule/` | IsAuthenticated | Atomically swap to a new availability slot with the same doctor. |
 | `POST` | `/api/v1/consultations/appointments/{id}/video-token/` | IsAuthenticated | Generate Agora RTC room token (join window opens 15m prior to start). |
 

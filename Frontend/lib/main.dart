@@ -44,7 +44,7 @@ class DermaCareApp extends ConsumerWidget {
       // Theme configuration
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.light,
+      themeMode: ref.watch(themeModeProvider),
       // Routing configuration
       routerConfig: router,
 

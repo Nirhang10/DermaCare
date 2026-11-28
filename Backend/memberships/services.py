@@ -157,7 +157,7 @@ def expire_outdated_memberships() -> int:
 
 
 @transaction.atomic
-def consume_consultation_entitlement(user) -> Membership:
+def consume_consultation_entitlement(user, *, required: bool = True) -> Membership | None:
     """Consume 1 consultation entitlement atomically with row locking."""
     membership = (
         Membership.objects.select_for_update()
@@ -165,9 +165,13 @@ def consume_consultation_entitlement(user) -> Membership:
         .first()
     )
     if not membership or membership.check_and_enforce_expiry():
+        if not required:
+            return None
         raise ValidationError({"membership": ["You do not have an active membership."]})
 
     if membership.consultations_remaining <= 0:
+        if not required:
+            return None
         raise ValidationError(
             {"entitlement": ["You have no remaining consultation credits on your current plan."]}
         )

@@ -12,6 +12,7 @@ from accounts.models import User, UserRole
 from consent.models import ConsentPolicy, ConsentRecord, PolicyType
 from consultations.models import (
     Appointment,
+    AppointmentPaymentSource,
     AppointmentStatus,
     AvailabilitySlot,
     DermatologistProfile,
@@ -157,7 +158,10 @@ def test_doctor_slots_listing(verified_doctor, slot):
 
 
 @pytest.mark.django_db
-def test_book_appointment_consumes_entitlement(patient_user, active_membership, slot):
+def test_book_appointment_deducts_credit_without_membership(patient_user, slot):
+    patient_user.appointment_credit_paisa = 250000
+    patient_user.save(update_fields=["appointment_credit_paisa"])
+
     appointment = book_appointment(
         patient=patient_user,
         slot_id=slot.id,
@@ -170,8 +174,39 @@ def test_book_appointment_consumes_entitlement(patient_user, active_membership, 
     slot.refresh_from_db()
     assert slot.is_booked is True
 
+    patient_user.refresh_from_db()
+    assert patient_user.appointment_credit_paisa == 100000
+    assert appointment.payment_source == AppointmentPaymentSource.CREDIT
+
+
+@pytest.mark.django_db
+def test_book_appointment_uses_membership_before_credit(
+    patient_user, active_membership, slot
+):
+    appointment = book_appointment(patient=patient_user, slot_id=slot.id)
+
     active_membership.refresh_from_db()
+    patient_user.refresh_from_db()
+    assert appointment.payment_source == AppointmentPaymentSource.MEMBERSHIP
     assert active_membership.consultations_remaining == 0
+    assert patient_user.appointment_credit_paisa == 500000
+
+
+@pytest.mark.django_db
+def test_booking_with_insufficient_credit_leaves_slot_and_balance_unchanged(
+    patient_user, slot
+):
+    patient_user.appointment_credit_paisa = 149999
+    patient_user.save(update_fields=["appointment_credit_paisa"])
+
+    with pytest.raises(ValidationError, match="insufficient"):
+        book_appointment(patient=patient_user, slot_id=slot.id)
+
+    patient_user.refresh_from_db()
+    slot.refresh_from_db()
+    assert patient_user.appointment_credit_paisa == 149999
+    assert slot.is_booked is False
+    assert not Appointment.objects.exists()
 
 
 @pytest.mark.django_db
@@ -216,10 +251,10 @@ def test_concurrency_no_double_booking(patient_user, active_membership, slot):
 
 
 @pytest.mark.django_db
-def test_cancel_appointment_restores_entitlement(patient_user, active_membership, slot):
+def test_cancel_appointment_refunds_credit(patient_user, slot):
     appointment = book_appointment(patient=patient_user, slot_id=slot.id)
-    active_membership.refresh_from_db()
-    assert active_membership.consultations_remaining == 0
+    patient_user.refresh_from_db()
+    assert patient_user.appointment_credit_paisa == 350000
 
     # Cancel with > 2 hours advance notice (slot is tomorrow)
     cancelled_apt = cancel_appointment(
@@ -233,8 +268,81 @@ def test_cancel_appointment_restores_entitlement(patient_user, active_membership
     slot.refresh_from_db()
     assert slot.is_booked is False
 
+    patient_user.refresh_from_db()
+    assert patient_user.appointment_credit_paisa == 500000
+
+
+@pytest.mark.django_db
+def test_cancel_appointment_restores_membership_entitlement(
+    patient_user, active_membership, slot
+):
+    appointment = book_appointment(patient=patient_user, slot_id=slot.id)
     active_membership.refresh_from_db()
+    assert active_membership.consultations_remaining == 0
+
+    cancel_appointment(appointment_id=appointment.id, user=patient_user)
+
+    active_membership.refresh_from_db()
+    patient_user.refresh_from_db()
     assert active_membership.consultations_remaining == 1
+    assert patient_user.appointment_credit_paisa == 500000
+
+
+@pytest.mark.django_db
+def test_late_cancellation_does_not_refund_credit(patient_user, slot):
+    slot.start_time = timezone.now() + timedelta(hours=1)
+    slot.end_time = slot.start_time + timedelta(minutes=30)
+    slot.save(update_fields=["start_time", "end_time"])
+
+    appointment = book_appointment(patient=patient_user, slot_id=slot.id)
+    cancelled = cancel_appointment(
+        appointment_id=appointment.id,
+        user=patient_user,
+        reason="Late cancellation",
+    )
+
+    patient_user.refresh_from_db()
+    assert cancelled.status == AppointmentStatus.CANCELLED
+    assert patient_user.appointment_credit_paisa == 350000
+
+
+@pytest.mark.django_db
+def test_new_user_receives_rs_5000_appointment_credit(db):
+    user = User.objects.create_user(
+        email="new-credit-user@example.com",
+        password="ValidPassword123!",
+    )
+
+    assert user.appointment_credit_paisa == 500000
+
+
+@pytest.mark.django_db
+def test_credit_balance_endpoint(patient_user):
+    client = APIClient()
+    client.force_authenticate(user=patient_user)
+
+    response = client.get("/api/v1/consultations/credits/")
+
+    assert response.status_code == 200
+    assert response.json() == {"balance_paisa": 500000, "balance_npr": 5000}
+
+
+@pytest.mark.django_db
+def test_book_endpoint_uses_credit_when_membership_entitlement_is_unavailable(
+    patient_user, slot
+):
+    client = APIClient()
+    client.force_authenticate(user=patient_user)
+
+    response = client.post(
+        "/api/v1/consultations/book/",
+        {"slot_id": str(slot.id), "type": "video"},
+        format="json",
+    )
+
+    assert response.status_code == 201, response.json()
+    patient_user.refresh_from_db()
+    assert patient_user.appointment_credit_paisa == 350000
 
 
 @pytest.mark.django_db

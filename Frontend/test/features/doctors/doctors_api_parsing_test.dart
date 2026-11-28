@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dio/dio.dart';
 
 import 'package:derma_care/features/doctors/data/repositories/appointment_repository.dart';
 import 'package:derma_care/features/doctors/data/repositories/doctor_repository.dart';
@@ -6,6 +7,34 @@ import 'package:derma_care/features/doctors/domain/models/appointment.dart';
 import 'package:derma_care/features/doctors/domain/models/doctor.dart';
 
 void main() {
+  test('extracts readable nested validation errors', () {
+    final exception = ApiRequestException.fromDio(
+      DioException(
+        requestOptions: RequestOptions(path: '/consultations/book/'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/consultations/book/'),
+          statusCode: 400,
+          data: {
+            'error': {
+              'code': 'validation_error',
+              'message': 'Validation failed for the submitted data.',
+              'details': {
+                'entitlement': [
+                  'You have no remaining consultation credits on your current plan.',
+                ],
+              },
+            },
+          },
+        ),
+      ),
+    );
+
+    expect(
+      exception.message,
+      'You have no remaining consultation credits on your current plan.',
+    );
+  });
+
   group('Doctor response parsing', () {
     test('maps backend doctor fields and preserves specialty label', () {
       final doctor = DoctorData.fromJson({

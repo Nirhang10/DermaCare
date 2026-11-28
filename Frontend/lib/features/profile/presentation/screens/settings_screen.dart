@@ -3,8 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/failure_simple.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../../core/services/notification_service.dart';
+import '../../../../core/storage/local_storage_service.dart';
+import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/result.dart';
+import '../../../../core/utils/constants.dart';
 import '../../../auth/presentation/providers/auth_provider_simple.dart';
 
 /// Settings screen
@@ -23,6 +28,174 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _prescriptionReminders = true;
   bool _darkMode = false;
   bool _isDeletingAccount = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  void _loadSettings() {
+    final storage = ref.read(localStorageServiceProvider);
+    setState(() {
+      _notificationsEnabled = storage.getBool(
+        StorageKeys.notificationsEnabled,
+        defaultValue: true,
+      );
+      _pushNotifications = storage.getBool(
+        StorageKeys.pushNotificationsEnabled,
+        defaultValue: true,
+      );
+      _emailNotifications = storage.getBool(
+        StorageKeys.emailNotificationsEnabled,
+        defaultValue: true,
+      );
+      _appointmentReminders = storage.getBool(
+        StorageKeys.appointmentRemindersEnabled,
+        defaultValue: true,
+      );
+      _prescriptionReminders = storage.getBool(
+        StorageKeys.prescriptionRemindersEnabled,
+        defaultValue: true,
+      );
+      _darkMode = storage.getDarkMode() ?? false;
+    });
+  }
+
+  Future<void> _setNotificationPreference(String key, bool value) async {
+    await ref.read(localStorageServiceProvider).setBool(key, value);
+  }
+
+  Future<void> _toggleNotifications(bool value) async {
+    setState(() => _notificationsEnabled = value);
+    await _setNotificationPreference(StorageKeys.notificationsEnabled, value);
+
+    final notificationService = NotificationService();
+    await notificationService.initialize();
+    if (value) {
+      await notificationService.scheduleWaterReminders();
+    } else {
+      await notificationService.cancelAllReminders();
+    }
+
+    try {
+      await ref
+          .read(apiClientProvider)
+          .put<Map<String, dynamic>>(
+            '/routines/reminders/',
+            data: {'water_reminders_enabled': value},
+          );
+    } catch (_) {}
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          value ? 'Notifications enabled' : 'Notifications disabled',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openPrivacySettings() async {
+    final storage = ref.read(localStorageServiceProvider);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        var healthData = storage.getBool(
+          StorageKeys.healthDataSharingEnabled,
+          defaultValue: true,
+        );
+        var analytics = storage.getBool(
+          StorageKeys.analyticsEnabled,
+          defaultValue: false,
+        );
+
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Privacy Settings'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Health data sharing'),
+                  subtitle: const Text(
+                    'Allow doctors and care features to use your health profile',
+                  ),
+                  value: healthData,
+                  onChanged: (value) {
+                    setDialogState(() => healthData = value);
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Anonymous analytics'),
+                  subtitle: const Text(
+                    'Help improve app reliability and features',
+                  ),
+                  value: analytics,
+                  onChanged: (value) {
+                    setDialogState(() => analytics = value);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  await storage.setBool(
+                    StorageKeys.healthDataSharingEnabled,
+                    healthData,
+                  );
+                  await storage.setBool(
+                    StorageKeys.analyticsEnabled,
+                    analytics,
+                  );
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext);
+                  }
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openDataStorage() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear App Data'),
+        content: const Text(
+          'This removes local preferences and signs you out. Your server account and medical records are not deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Clear & Sign Out'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    await ref.read(localStorageServiceProvider).clearAll();
+    await ref.read(secureStorageServiceProvider).clearAll();
+    if (!mounted) return;
+    context.go('/login');
+  }
 
   Future<void> _deleteAccount() async {
     final password = await showDialog<String>(
@@ -80,30 +253,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: const Text('Enable Notifications'),
             subtitle: const Text('Receive app notifications'),
             value: _notificationsEnabled,
-            onChanged: (value) => setState(() => _notificationsEnabled = value),
+            onChanged: _toggleNotifications,
           ),
           if (_notificationsEnabled) ...[
             SwitchListTile(
               title: const Text('Push Notifications'),
               value: _pushNotifications,
-              onChanged: (value) => setState(() => _pushNotifications = value),
+              onChanged: (value) async {
+                setState(() => _pushNotifications = value);
+                await _setNotificationPreference(
+                  StorageKeys.pushNotificationsEnabled,
+                  value,
+                );
+                if (!value) {
+                  await NotificationService().cancelAllReminders();
+                } else {
+                  await NotificationService().initialize();
+                  await NotificationService().scheduleWaterReminders();
+                }
+              },
             ),
             SwitchListTile(
               title: const Text('Email Notifications'),
               value: _emailNotifications,
-              onChanged: (value) => setState(() => _emailNotifications = value),
+              onChanged: (value) async {
+                setState(() => _emailNotifications = value);
+                await _setNotificationPreference(
+                  StorageKeys.emailNotificationsEnabled,
+                  value,
+                );
+              },
             ),
             SwitchListTile(
               title: const Text('Appointment Reminders'),
               value: _appointmentReminders,
-              onChanged: (value) =>
-                  setState(() => _appointmentReminders = value),
+              onChanged: (value) async {
+                setState(() => _appointmentReminders = value);
+                await _setNotificationPreference(
+                  StorageKeys.appointmentRemindersEnabled,
+                  value,
+                );
+              },
             ),
             SwitchListTile(
               title: const Text('Prescription Reminders'),
               value: _prescriptionReminders,
-              onChanged: (value) =>
-                  setState(() => _prescriptionReminders = value),
+              onChanged: (value) async {
+                setState(() => _prescriptionReminders = value);
+                await _setNotificationPreference(
+                  StorageKeys.prescriptionRemindersEnabled,
+                  value,
+                );
+              },
             ),
           ],
           const Divider(),
@@ -113,11 +314,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: const Text('Dark Mode'),
             subtitle: const Text('Use dark theme'),
             value: _darkMode,
-            onChanged: (value) {
+            onChanged: (value) async {
               setState(() => _darkMode = value);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Dark mode coming soon')),
-              );
+              await ref.read(localStorageServiceProvider).setDarkMode(value);
+              ref.read(themeModeProvider.notifier).setDarkMode(value);
             },
           ),
           const Divider(),
@@ -127,21 +327,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: const Text('Privacy Settings'),
             subtitle: const Text('Manage your privacy preferences'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Privacy settings coming soon')),
-              );
-            },
+            onTap: _openPrivacySettings,
           ),
           ListTile(
             title: const Text('Data & Storage'),
             subtitle: const Text('Manage app data'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Data settings coming soon')),
-              );
-            },
+            onTap: _openDataStorage,
           ),
           const Divider(),
 

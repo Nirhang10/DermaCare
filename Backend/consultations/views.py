@@ -179,13 +179,13 @@ class CreateSlotView(APIView):
 
 
 class BookAppointmentView(APIView):
-    """Book consultation appointment using active membership entitlement."""
+    """Book using membership entitlement first, with appointment credit as fallback."""
 
     permission_classes = [permissions.IsAuthenticated, HasCurrentConsent]
 
     @extend_schema(
         summary="Book Appointment",
-        description="Atomically locks slot and decrements consultation entitlement from active membership.",
+        description="Atomically locks the slot, using plan entitlement before appointment credit.",
         request=BookAppointmentRequestSerializer,
         responses={201: AppointmentSerializer},
         tags=["Consultations"],
@@ -207,6 +207,28 @@ class BookAppointmentView(APIView):
             ) from exc
 
         return Response(AppointmentSerializer(appointment).data, status=status.HTTP_201_CREATED)
+
+
+class AppointmentCreditBalanceView(APIView):
+    """Return the authenticated user's non-withdrawable appointment credit balance."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        summary="Get Appointment Credit Balance",
+        description="Returns the authenticated user's appointment credit in NPR paisa and rupees.",
+        responses={200: dict},
+        tags=["Consultations"],
+    )
+    def get(self, request):
+        balance_paisa = request.user.appointment_credit_paisa
+        return Response(
+            {
+                "balance_paisa": balance_paisa,
+                "balance_npr": balance_paisa // 100,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class AppointmentListView(APIView):

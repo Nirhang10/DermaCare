@@ -24,11 +24,7 @@ class QuickActions extends StatelessWidget {
         icon: Icons.camera_alt_outlined,
         label: 'Scan Product',
         color: colorScheme.secondary,
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Product scanner coming soon')),
-          );
-        },
+        onTap: () => context.push('/product-scanner'),
       ),
       _QuickActionData(
         icon: Icons.favorite_outline,

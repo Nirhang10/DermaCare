@@ -16,6 +16,7 @@ class GatewayChoice(models.TextChoices):
 class OrderType(models.TextChoices):
     MEMBERSHIP = "membership", "Membership Subscription"
     CONSULTATION = "consultation", "Single Consultation Fee"
+    CREDIT_TOP_UP = "credit_top_up", "Appointment Credit Top-up"
 
 
 class OrderStatus(models.TextChoices):

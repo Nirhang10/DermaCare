@@ -1,7 +1,10 @@
 """Views for payment order creation, checkout initiation, verification, and webhooks."""
 
+from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.http import Http404
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.urls import reverse
+from django.utils.html import format_html, format_html_join
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import fields, permissions, status
 from rest_framework.exceptions import ValidationError
@@ -10,7 +13,7 @@ from rest_framework.views import APIView
 
 from consent.permissions import HasCurrentConsent
 from memberships.models import Membership
-from payments.models import PaymentOrder
+from payments.models import AttemptStatus, GatewayChoice, PaymentAttempt, PaymentOrder
 from payments.serializers import (
     CreateOrderRequestSerializer,
     InitiateCheckoutRequestSerializer,
@@ -83,6 +86,8 @@ class InitiateCheckoutView(APIView):
                     "amount_npr": fields.FloatField(),
                     "form_fields": fields.DictField(required=False),
                     "payment_url": fields.URLField(required=False),
+                    "checkout_url": fields.URLField(required=False),
+                    "transaction_uuid": fields.CharField(required=False),
                 },
             )
         },
@@ -100,17 +105,99 @@ class InitiateCheckoutView(APIView):
             raise Http404("Payment order not found.") from exc
 
         try:
+            return_url = serializer.validated_data["return_url"]
+            if serializer.validated_data["gateway"] == GatewayChoice.ESEWA:
+                return_url = request.build_absolute_uri(
+                    reverse("api_v1:payments:esewa_return")
+                )
+
             checkout_data = initiate_payment_checkout(
                 order=order,
                 gateway_name=serializer.validated_data["gateway"],
-                return_url=serializer.validated_data["return_url"],
+                return_url=return_url,
             )
         except DjangoValidationError as exc:
             raise ValidationError(
                 exc.message_dict if hasattr(exc, "message_dict") else exc.messages
             ) from exc
 
+        if checkout_data.get("gateway") == GatewayChoice.ESEWA:
+            checkout_token = signing.dumps(
+                {"reference": checkout_data["transaction_uuid"]},
+                salt="payments.esewa.checkout",
+            )
+            checkout_data["checkout_url"] = request.build_absolute_uri(
+                reverse(
+                    "api_v1:payments:esewa_checkout_form",
+                    kwargs={"token": checkout_token},
+                )
+            )
+
         return Response(checkout_data, status=status.HTTP_200_OK)
+
+
+def esewa_checkout_form(request, token):
+    """Render a short-lived, signed eSewa form so clients can submit the required POST."""
+    try:
+        payload = signing.loads(
+            token,
+            salt="payments.esewa.checkout",
+            max_age=600,
+        )
+    except signing.BadSignature:
+        return HttpResponseBadRequest("This eSewa checkout link is invalid or expired.")
+
+    reference = payload.get("reference")
+    attempt = PaymentAttempt.objects.filter(
+        attempt_reference=reference,
+        gateway=GatewayChoice.ESEWA,
+        status=AttemptStatus.INITIATED,
+    ).first()
+    if not attempt:
+        return HttpResponseBadRequest("This eSewa checkout is no longer available.")
+
+    checkout = attempt.gateway_payload
+    action_url = checkout.get("action_url")
+    form_fields = checkout.get("form_fields")
+    if not isinstance(action_url, str) or not isinstance(form_fields, dict):
+        return HttpResponseBadRequest("The eSewa checkout data is incomplete.")
+
+    fields_html = format_html_join(
+        "",
+        '<input type="hidden" name="{}" value="{}">',
+        ((name, value) for name, value in form_fields.items()),
+    )
+    response = HttpResponse(
+        format_html(
+            "<!doctype html><html><head><meta charset=\"utf-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+            "<title>eSewa test checkout</title></head><body>"
+            "<main><h1>eSewa test checkout</h1>"
+            "<p>Continue to the eSewa sandbox to complete this payment.</p>"
+            '<form method="post" action="{}">{}'
+            '<button type="submit">Continue to eSewa</button>'
+            "</form></main></body></html>",
+            action_url,
+            fields_html,
+        ),
+        content_type="text/html; charset=utf-8",
+    )
+    response["Cache-Control"] = "no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def esewa_return(request):
+    """Provide a safe return page after eSewa redirects back to the browser."""
+    return HttpResponse(
+        "<!doctype html><html><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Payment returned</title></head><body>"
+        "<main><h1>Returned from eSewa</h1>"
+        '<p>Go back to DermaCare and tap "Verify Payment" to confirm the transaction.</p>'
+        "</main></body></html>",
+        content_type="text/html; charset=utf-8",
+    )
 
 
 class VerifyPaymentView(APIView):

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Application information
@@ -126,6 +127,15 @@ class StorageKeys {
   static const String reminderSettings = 'reminder_settings';
   static const String privacyConsentGiven = 'privacy_consent_given';
   static const String privacyConsentTimestamp = 'privacy_consent_timestamp';
+  static const String notificationsEnabled = 'notifications_enabled';
+  static const String pushNotificationsEnabled = 'push_notifications_enabled';
+  static const String emailNotificationsEnabled = 'email_notifications_enabled';
+  static const String appointmentRemindersEnabled =
+      'appointment_reminders_enabled';
+  static const String prescriptionRemindersEnabled =
+      'prescription_reminders_enabled';
+  static const String healthDataSharingEnabled = 'health_data_sharing_enabled';
+  static const String analyticsEnabled = 'analytics_enabled';
 }
 
 /// Notification channel configuration
@@ -150,7 +160,8 @@ class ValidationRules {
   ValidationRules._();
 
   // Phone number (Nepal format)
-  static const String phonePattern = r'^(98|97)\d{8}$'; // 10 digits starting with 98 or 97
+  static const String phonePattern =
+      r'^(98|97)\d{8}$'; // 10 digits starting with 98 or 97
 
   // Password
   static const int passwordMinLength = 8;
@@ -230,7 +241,8 @@ class AssetPaths {
   static const String onboardingWelcome = 'assets/illustrations/welcome.svg';
   static const String onboardingSkin = 'assets/illustrations/skin.svg';
   static const String onboardingRoutine = 'assets/illustrations/routine.svg';
-  static const String emptyAppointments = 'assets/illustrations/empty_appointments.svg';
+  static const String emptyAppointments =
+      'assets/illustrations/empty_appointments.svg';
   static const String emptyRoutine = 'assets/illustrations/empty_routine.svg';
   static const String errorGeneric = 'assets/illustrations/error.svg';
 
@@ -254,14 +266,20 @@ class FeatureFlags {
 class ErrorMessages {
   ErrorMessages._();
 
-  static const String networkError = 'Unable to connect. Please check your internet connection.';
-  static const String serverError = 'Something went wrong on our end. Please try again later.';
-  static const String unauthorizedError = 'Your session has expired. Please log in again.';
+  static const String networkError =
+      'Unable to connect. Please check your internet connection.';
+  static const String serverError =
+      'Something went wrong on our end. Please try again later.';
+  static const String unauthorizedError =
+      'Your session has expired. Please log in again.';
   static const String notFoundError = 'The requested resource was not found.';
-  static const String validationError = 'Please check your input and try again.';
-  static const String unknownError = 'An unexpected error occurred. Please try again.';
+  static const String validationError =
+      'Please check your input and try again.';
+  static const String unknownError =
+      'An unexpected error occurred. Please try again.';
   static const String timeoutError = 'Request timed out. Please try again.';
-  static const String permissionDenied = 'Permission denied. Please grant the required permissions.';
+  static const String permissionDenied =
+      'Permission denied. Please grant the required permissions.';
 }
 
 /// Success messages

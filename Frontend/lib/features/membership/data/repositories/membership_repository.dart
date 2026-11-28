@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../domain/models/membership_data.dart';
@@ -65,26 +66,26 @@ class MembershipRepository {
     return data['id'].toString();
   }
 
-  Future<PaymentCheckout> initiateKhaltiCheckout(String orderId) async {
+  Future<PaymentCheckout> initiateEsewaCheckout(String orderId) async {
     final response = await apiClient.post<dynamic>(
       '/payments/checkout/initiate/',
-      data: {'order_id': orderId, 'gateway': 'khalti'},
+      data: {'order_id': orderId, 'gateway': 'esewa'},
     );
     final data = response.data;
     if (data is! Map) {
       throw const FormatException('Expected a checkout response object.');
     }
-    final paymentUrl = data['payment_url']?.toString();
-    final reference = data['pidx']?.toString();
-    if (paymentUrl == null ||
-        paymentUrl.isEmpty ||
+    final checkoutUrl = data['checkout_url']?.toString();
+    final reference = data['transaction_uuid']?.toString();
+    if (checkoutUrl == null ||
+        checkoutUrl.isEmpty ||
         reference == null ||
         reference.isEmpty) {
       throw const FormatException(
-        'The checkout response is missing its payment URL or reference.',
+        'The eSewa checkout response is missing its URL or transaction reference.',
       );
     }
-    return PaymentCheckout(paymentUrl: paymentUrl, attemptReference: reference);
+    return PaymentCheckout(paymentUrl: checkoutUrl, attemptReference: reference);
   }
 
   Future<Map<String, dynamic>> verifyPayment(String attemptReference) async {
@@ -97,4 +98,43 @@ class MembershipRepository {
     }
     return Map<String, dynamic>.from(response.data as Map);
   }
+}
+
+String membershipErrorMessage(Object error) {
+  if (error is DioException) {
+    final data = error.response?.data;
+    if (data is Map) {
+      final nestedError = data['error'];
+      if (nestedError is Map) {
+        final message = nestedError['message']?.toString();
+        if (message != null &&
+            message != 'Validation failed for the submitted data.') {
+          return message;
+        }
+        final details = nestedError['details'];
+        final detail = _firstDetailMessage(details);
+        if (detail != null) return detail;
+      }
+      final detail = data['detail']?.toString();
+      if (detail != null && detail.isNotEmpty) return detail;
+    }
+  }
+  return error.toString();
+}
+
+String? _firstDetailMessage(Object? details) {
+  if (details is Map) {
+    for (final value in details.values) {
+      final message = _firstDetailMessage(value);
+      if (message != null) return message;
+    }
+  } else if (details is List) {
+    for (final value in details) {
+      final message = _firstDetailMessage(value);
+      if (message != null) return message;
+    }
+  } else if (details is String && details.trim().isNotEmpty) {
+    return details.trim();
+  }
+  return null;
 }

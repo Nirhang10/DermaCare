@@ -1,4 +1,5 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter/foundation.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -49,7 +50,7 @@ class NotificationService {
     );
 
     if (initialized != true) {
-      print('Failed to initialize notifications');
+      debugPrint('Failed to initialize notifications');
     }
 
     // Request permissions
@@ -58,11 +59,12 @@ class NotificationService {
   }
 
   Future<void> _requestPermissions() async {
-    await _notifications
+    final android = _notifications
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.requestNotificationsPermission();
+        >();
+    await android?.requestNotificationsPermission();
+    await android?.requestExactAlarmsPermission();
 
     await _notifications
         .resolvePlatformSpecificImplementation<
@@ -73,7 +75,7 @@ class NotificationService {
 
   void _onNotificationTap(NotificationResponse response) {
     // Handle notification tap - navigate to water tracking screen
-    print('Notification tapped: ${response.payload}');
+    debugPrint('Notification tapped: ${response.payload}');
   }
 
   // Schedule daily water reminders (every 2 hours from 9 AM to 9 PM)
@@ -120,6 +122,16 @@ class NotificationService {
     // Get motivational messages
     final messages = _getMotivationalMessages();
     final message = messages[id % messages.length];
+    AndroidScheduleMode scheduleMode = AndroidScheduleMode.exactAllowWhileIdle;
+    final android = _notifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    final canScheduleExact =
+        await android?.canScheduleExactNotifications() ?? true;
+    if (!canScheduleExact) {
+      scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+    }
 
     await _notifications.zonedSchedule(
       id: id,
@@ -127,7 +139,7 @@ class NotificationService {
       body: message,
       scheduledDate: _nextInstanceOfTime(hour, minute),
       notificationDetails: details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      androidScheduleMode: scheduleMode,
       matchDateTimeComponents: DateTimeComponents.time,
       payload: 'water_reminder',
     );

@@ -1,7 +1,32 @@
 import 'package:derma_care/features/membership/domain/models/membership_data.dart';
+import 'package:derma_care/features/membership/data/repositories/membership_repository.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('returns readable nested authentication error', () {
+    final error = DioException(
+      requestOptions: RequestOptions(path: '/memberships/select/'),
+      response: Response(
+        requestOptions: RequestOptions(path: '/memberships/select/'),
+        statusCode: 401,
+        data: {
+          'error': {
+            'code': 'session_expired',
+            'message':
+                'Your session has expired. Please sign in again to continue.',
+            'details': null,
+          },
+        },
+      ),
+    );
+
+    expect(
+      membershipErrorMessage(error),
+      'Your session has expired. Please sign in again to continue.',
+    );
+  });
+
   test('parses server plan and membership values', () {
     final plan = MembershipPlan.fromJson({
       'id': 'plan-1',

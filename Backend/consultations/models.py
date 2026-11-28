@@ -109,6 +109,11 @@ class AppointmentType(models.TextChoices):
     IN_PERSON = "in_person", "In-Person Visit"
 
 
+class AppointmentPaymentSource(models.TextChoices):
+    MEMBERSHIP = "membership", "Legacy membership entitlement"
+    CREDIT = "credit", "Appointment credit"
+
+
 class Appointment(UUIDModel, TimeStampedModel):
     """Consultation booking between a patient and verified dermatologist."""
 
@@ -139,6 +144,11 @@ class Appointment(UUIDModel, TimeStampedModel):
         default=AppointmentType.VIDEO,
     )
     fee_paisa = models.PositiveIntegerField(help_text="Fee in integer paisa at booking time.")
+    payment_source = models.CharField(
+        max_length=20,
+        choices=AppointmentPaymentSource.choices,
+        default=AppointmentPaymentSource.MEMBERSHIP,
+    )
     symptoms = models.TextField(blank=True)
     notes = models.TextField(blank=True)
     cancellation_reason = models.TextField(blank=True)

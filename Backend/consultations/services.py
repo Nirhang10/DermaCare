@@ -9,9 +9,11 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from accounts.models import User
 from consultations.agora import generate_agora_rtc_token
 from consultations.models import (
     Appointment,
+    AppointmentPaymentSource,
     AppointmentStatus,
     AppointmentType,
     AvailabilitySlot,
@@ -31,7 +33,7 @@ def book_appointment(
     appointment_type: str = AppointmentType.VIDEO,
     symptoms: str = "",
 ) -> Appointment:
-    """Book an appointment with transactional row locking on AvailabilitySlot and entitlement decrement.
+    """Book using plan entitlement first, then appointment credit when needed.
 
     Guarantees zero double-booking even under highly concurrent simultaneous booking attempts.
     """
@@ -52,8 +54,24 @@ def book_appointment(
     if slot.is_booked:
         raise ValidationError({"slot": ["This slot is already booked."]})
 
-    # Consume consultation entitlement atomically
-    consume_consultation_entitlement(user=patient)
+    fee_paisa = slot.dermatologist.consultation_fee_paisa
+    membership = consume_consultation_entitlement(patient, required=False)
+    payment_source = AppointmentPaymentSource.MEMBERSHIP
+    if membership is None:
+        locked_patient = User.objects.select_for_update().get(pk=patient.pk)
+        if locked_patient.appointment_credit_paisa < fee_paisa:
+            raise ValidationError(
+                {
+                    "credit_balance": [
+                        "Your appointment credit is insufficient for this consultation. "
+                        f"Balance: Rs {locked_patient.appointment_credit_paisa // 100}; "
+                        f"fee: Rs {fee_paisa // 100}."
+                    ]
+                }
+            )
+        locked_patient.appointment_credit_paisa -= fee_paisa
+        locked_patient.save(update_fields=["appointment_credit_paisa", "updated_at"])
+        payment_source = AppointmentPaymentSource.CREDIT
 
     # Mark slot booked
     slot.is_booked = True
@@ -67,7 +85,8 @@ def book_appointment(
         slot=slot,
         status=AppointmentStatus.CONFIRMED,
         appointment_type=appointment_type,
-        fee_paisa=slot.dermatologist.consultation_fee_paisa,
+        fee_paisa=fee_paisa,
+        payment_source=payment_source,
         symptoms=symptoms,
         room_channel=room_channel,
     )
@@ -88,7 +107,7 @@ def cancel_appointment(
     user,
     reason: str = "",
 ) -> Appointment:
-    """Cancel an appointment, release the slot, and restore entitlement if > 2 hours prior to start."""
+    """Cancel an appointment, releasing the slot and refunding eligible bookings."""
     try:
         appointment = (
             Appointment.objects.select_for_update()
@@ -109,9 +128,16 @@ def cancel_appointment(
         )
 
     now = timezone.now()
-    # If cancelled at least 2 hours before start, restore entitlement credit
+    # Refund appointment credit, or restore the legacy membership entitlement.
     if appointment.slot.start_time - now >= timedelta(hours=2):
-        restore_consultation_entitlement(user=appointment.patient)
+        if appointment.payment_source == AppointmentPaymentSource.CREDIT:
+            locked_patient = User.objects.select_for_update().get(
+                pk=appointment.patient_id
+            )
+            locked_patient.appointment_credit_paisa += appointment.fee_paisa
+            locked_patient.save(update_fields=["appointment_credit_paisa", "updated_at"])
+        else:
+            restore_consultation_entitlement(user=appointment.patient)
 
     # Free the slot
     slot = appointment.slot

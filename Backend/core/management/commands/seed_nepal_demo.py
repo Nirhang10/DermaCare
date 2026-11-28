@@ -51,7 +51,7 @@ class Command(BaseCommand):
         # 1. Seed Plans & Recommendation Rules
         seed_default_plans()
         seed_default_recommendation_rules()
-        self.stdout.write(self.style.SUCCESS("✓ Seeded baseline plans and clinical rules."))
+        self.stdout.write(self.style.SUCCESS("[OK] Seeded baseline plans and clinical rules."))
 
         # 2. Consent Policies
         policies = [
@@ -89,7 +89,7 @@ class Command(BaseCommand):
                 },
             )
             created_policies.append(policy)
-        self.stdout.write(self.style.SUCCESS("✓ Seeded active consent policies (v1.0)."))
+        self.stdout.write(self.style.SUCCESS("[OK] Seeded active consent policies (v1.0)."))
 
         # 3. Superuser Admin
         admin_user, _ = User.objects.get_or_create(
@@ -204,7 +204,9 @@ class Command(BaseCommand):
                     )
 
         self.stdout.write(
-            self.style.SUCCESS("✓ Seeded 3 verified dermatologists and weekly availability slots.")
+            self.style.SUCCESS(
+                "[OK] Seeded 3 verified dermatologists and weekly availability slots."
+            )
         )
 
         # 5. Seed Patients & Personas
@@ -289,7 +291,7 @@ class Command(BaseCommand):
             )
 
         # Active Prescription
-        Prescription.objects.update_or_create(
+        Prescription.objects.get_or_create(
             patient=sujana,
             dermatologist=anjali_profile,
             version=1,
@@ -443,6 +445,8 @@ class Command(BaseCommand):
         calculate_and_set_hydration_goal(user=rasmi)
 
         self.stdout.write(
-            self.style.SUCCESS("✓ Seeded realistic patient personas (Sujana, Triyog, Rasmi).")
+            self.style.SUCCESS(
+                "[OK] Seeded realistic patient personas (Sujana, Triyog, Rasmi)."
+            )
         )
         self.stdout.write(self.style.SUCCESS("DermaCare Nepal demo database seeding complete!"))
