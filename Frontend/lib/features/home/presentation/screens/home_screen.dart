@@ -23,8 +23,8 @@ class HomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Image.asset(
-          'assets/images/logo/logo.png',
-          height: 38,
+          'assets/images/logo/dermacare_logo.png',
+          height: 44,
           fit: BoxFit.contain,
         ),
         actions: [
@@ -45,7 +45,7 @@ class HomeScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Welcome Card
-              WelcomeCard(userName: user?.name ?? 'User'),
+              WelcomeCard(userName: user?.displayName ?? 'User'),
               const SizedBox(height: AppSpacing.md),
 
               // Quick Actions
@@ -106,38 +106,6 @@ class HomeScreen extends ConsumerWidget {
         icon: const DermiAvatar(radius: 14),
         label: const Text('Chat with Dermi ✨'),
         tooltip: 'Talk to your cute AI skincare assistant',
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        currentIndex: 0,
-        onTap: (index) {
-          final routes = ['/home', '/doctors', '/prescriptions', '/profile'];
-          if (index != 0) {
-            context.push(routes[index]);
-          }
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.medical_services_outlined),
-            activeIcon: Icon(Icons.medical_services),
-            label: 'Doctors',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.medication_outlined),
-            activeIcon: Icon(Icons.medication),
-            label: 'Care',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: 'Profile',
-          ),
-        ],
       ),
     );
   }

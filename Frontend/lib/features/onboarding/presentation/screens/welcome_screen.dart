@@ -30,7 +30,7 @@ class WelcomeScreen extends ConsumerWidget {
                       const Spacer(),
                       // Official Logo
                       Image.asset(
-                        'assets/images/logo/logo.png',
+                        'assets/images/logo/dermacare_logo.png',
                         height: 130,
                         fit: BoxFit.contain,
                       ),

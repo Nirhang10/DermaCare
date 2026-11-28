@@ -11,7 +11,7 @@ import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/membership/presentation/screens/membership_plans_screen.dart';
 import '../../features/membership/presentation/screens/payment_screen.dart';
 import '../../features/membership/presentation/screens/payment_success_screen.dart';
-import '../../features/membership/domain/models/membership_tier.dart';
+import '../../features/membership/domain/models/membership_data.dart';
 import '../../features/doctors/presentation/screens/doctors_list_screen.dart';
 import '../../features/doctors/presentation/screens/doctor_profile_screen.dart';
 import '../../features/doctors/presentation/screens/appointment_booking_screen.dart';
@@ -31,12 +31,14 @@ import '../../features/progress/presentation/screens/progress_photos_screen.dart
 import '../../features/progress/presentation/screens/skin_logs_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/profile/presentation/screens/edit_profile_screen.dart';
+import '../../features/profile/presentation/screens/change_password_screen.dart';
 import '../../features/profile/presentation/screens/settings_screen.dart';
 import '../../features/profile/presentation/screens/help_center_screen.dart';
 import '../../features/profile/presentation/screens/about_screen.dart';
 import '../../features/assistant/presentation/screens/voice_chat_screen.dart';
 import '../../features/routine/presentation/screens/routine_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
+import 'app_shell.dart';
 import 'route_names.dart';
 import 'page_transitions.dart';
 
@@ -93,99 +95,6 @@ class AppRouter {
           ResetPasswordScreen(phone: state.extra as String?),
     ),
 
-    // Home (with bottom navigation)
-    GoRoute(
-      path: RouteNames.home,
-      name: 'home',
-      builder: (context, state) => const HomeScreen(),
-    ),
-    GoRoute(
-      path: '/notifications',
-      name: 'notifications',
-      builder: (context, state) => const NotificationsScreen(),
-    ),
-    GoRoute(
-      path: '/routine',
-      name: 'routine',
-      builder: (context, state) => const RoutineScreen(),
-    ),
-
-    // Membership
-    GoRoute(
-      path: '/membership/plans',
-      name: 'membership-plans',
-      builder: (context, state) => const MembershipPlansScreen(),
-    ),
-    GoRoute(
-      path: '/membership/payment',
-      name: 'membership-payment',
-      builder: (context, state) {
-        final tier = state.extra as MembershipTier?;
-        if (tier == null) {
-          return const MembershipPlansScreen();
-        }
-        return PaymentScreen(tier: tier);
-      },
-    ),
-    GoRoute(
-      path: '/membership/success',
-      name: 'membership-success',
-      builder: (context, state) {
-        final tier = state.extra as MembershipTier?;
-        if (tier == null) {
-          return const HomeScreen();
-        }
-        return PaymentSuccessScreen(tier: tier);
-      },
-    ),
-
-    // Doctors & Appointments
-    GoRoute(
-      path: '/doctors',
-      name: 'doctors-list',
-      builder: (context, state) => const DoctorsListScreen(),
-    ),
-    GoRoute(
-      path: '/doctors/:doctorId',
-      name: 'doctor-profile',
-      builder: (context, state) {
-        final doctorId = state.pathParameters['doctorId']!;
-        return DoctorProfileScreen(doctorId: doctorId);
-      },
-    ),
-    GoRoute(
-      path: '/doctors/:doctorId/book',
-      name: 'appointment-booking',
-      builder: (context, state) {
-        final doctorId = state.pathParameters['doctorId']!;
-        return AppointmentBookingScreen(doctorId: doctorId);
-      },
-    ),
-    GoRoute(
-      path: '/appointments/:appointmentId/confirmed',
-      name: 'appointment-confirmed',
-      builder: (context, state) {
-        final appointment = state.extra as Appointment?;
-        if (appointment == null) {
-          return const HomeScreen();
-        }
-        return AppointmentConfirmationScreen(appointment: appointment);
-      },
-    ),
-    GoRoute(
-      path: '/appointments',
-      name: 'appointments',
-      builder: (context, state) => const AppointmentsListScreen(),
-    ),
-    GoRoute(
-      path: '/appointments/:appointmentId',
-      name: 'appointment-detail',
-      builder: (context, state) => AppointmentDetailScreen(
-        appointmentId: state.pathParameters['appointmentId']!,
-        appointment: state.extra as Appointment?,
-      ),
-    ),
-
     // Onboarding
     GoRoute(
       path: '/onboarding/welcome',
@@ -218,56 +127,151 @@ class AppRouter {
       builder: (context, state) => const OnboardingCompleteScreen(),
     ),
 
-    // Prescriptions & Progress
-    GoRoute(
-      path: '/prescriptions',
-      name: 'prescriptions',
-      builder: (context, state) => const PrescriptionsListScreen(),
-    ),
-    GoRoute(
-      path: '/prescriptions/:prescriptionId',
-      name: 'prescription-details',
-      builder: (context, state) {
-        final id = state.pathParameters['prescriptionId']!;
-        return PrescriptionDetailsScreen(prescriptionId: id);
-      },
-    ),
-    GoRoute(
-      path: '/progress/photos',
-      name: 'progress-photos',
-      builder: (context, state) => const ProgressPhotosScreen(),
-    ),
-    GoRoute(
-      path: '/progress/logs',
-      name: 'skin-logs',
-      builder: (context, state) => const SkinLogsScreen(),
-    ),
-
-    // Profile & Settings
-    GoRoute(
-      path: '/profile',
-      name: 'profile',
-      builder: (context, state) => const ProfileScreen(),
-    ),
-    GoRoute(
-      path: '/profile/edit',
-      name: 'edit-profile',
-      builder: (context, state) => const EditProfileScreen(),
-    ),
-    GoRoute(
-      path: '/profile/settings',
-      name: 'settings',
-      builder: (context, state) => const SettingsScreen(),
-    ),
-    GoRoute(
-      path: '/profile/help',
-      name: 'help',
-      builder: (context, state) => const HelpCenterScreen(),
-    ),
-    GoRoute(
-      path: '/profile/about',
-      name: 'about',
-      builder: (context, state) => const AboutScreen(),
+    ShellRoute(
+      builder: (context, state, child) =>
+          AppShell(location: state.matchedLocation, child: child),
+      routes: [
+        GoRoute(
+          path: RouteNames.home,
+          name: 'home',
+          builder: (context, state) => const HomeScreen(),
+        ),
+        GoRoute(
+          path: '/notifications',
+          name: 'notifications',
+          builder: (context, state) => const NotificationsScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.routine,
+          name: 'routine',
+          builder: (context, state) => const RoutineScreen(),
+        ),
+        GoRoute(
+          path: '/membership/plans',
+          name: 'membership-plans',
+          builder: (context, state) => const MembershipPlansScreen(),
+        ),
+        GoRoute(
+          path: '/membership/payment',
+          name: 'membership-payment',
+          builder: (context, state) {
+            final plan = state.extra as MembershipPlan?;
+            if (plan == null) {
+              return const MembershipPlansScreen();
+            }
+            return PaymentScreen(plan: plan);
+          },
+        ),
+        GoRoute(
+          path: '/membership/success',
+          name: 'membership-success',
+          builder: (context, state) {
+            final confirmation = state.extra as MembershipPurchaseConfirmation?;
+            if (confirmation == null) {
+              return const HomeScreen();
+            }
+            return PaymentSuccessScreen(confirmation: confirmation);
+          },
+        ),
+        GoRoute(
+          path: RouteNames.doctors,
+          name: 'doctors-list',
+          builder: (context, state) => const DoctorsListScreen(),
+        ),
+        GoRoute(
+          path: '/doctors/:doctorId',
+          name: 'doctor-profile',
+          builder: (context, state) {
+            final doctorId = state.pathParameters['doctorId']!;
+            return DoctorProfileScreen(doctorId: doctorId);
+          },
+        ),
+        GoRoute(
+          path: '/doctors/:doctorId/book',
+          name: 'appointment-booking',
+          builder: (context, state) {
+            final doctorId = state.pathParameters['doctorId']!;
+            return AppointmentBookingScreen(doctorId: doctorId);
+          },
+        ),
+        GoRoute(
+          path: '/appointments/:appointmentId/confirmed',
+          name: 'appointment-confirmed',
+          builder: (context, state) {
+            final appointment = state.extra as Appointment?;
+            if (appointment == null) {
+              return const HomeScreen();
+            }
+            return AppointmentConfirmationScreen(appointment: appointment);
+          },
+        ),
+        GoRoute(
+          path: RouteNames.appointments,
+          name: 'appointments',
+          builder: (context, state) => const AppointmentsListScreen(),
+        ),
+        GoRoute(
+          path: '/appointments/:appointmentId',
+          name: 'appointment-detail',
+          builder: (context, state) => AppointmentDetailScreen(
+            appointmentId: state.pathParameters['appointmentId']!,
+            appointment: state.extra as Appointment?,
+          ),
+        ),
+        GoRoute(
+          path: RouteNames.prescriptions,
+          name: 'prescriptions',
+          builder: (context, state) => const PrescriptionsListScreen(),
+        ),
+        GoRoute(
+          path: '/prescriptions/:prescriptionId',
+          name: 'prescription-details',
+          builder: (context, state) {
+            final id = state.pathParameters['prescriptionId']!;
+            return PrescriptionDetailsScreen(prescriptionId: id);
+          },
+        ),
+        GoRoute(
+          path: '/progress/photos',
+          name: 'progress-photos',
+          builder: (context, state) => const ProgressPhotosScreen(),
+        ),
+        GoRoute(
+          path: '/progress/logs',
+          name: 'skin-logs',
+          builder: (context, state) => const SkinLogsScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.profile,
+          name: 'profile',
+          builder: (context, state) => const ProfileScreen(),
+        ),
+        GoRoute(
+          path: '/profile/edit',
+          name: 'edit-profile',
+          builder: (context, state) => const EditProfileScreen(),
+        ),
+        GoRoute(
+          path: RouteNames.changePassword,
+          name: 'change-password',
+          builder: (context, state) => const ChangePasswordScreen(),
+        ),
+        GoRoute(
+          path: '/profile/settings',
+          name: 'settings',
+          builder: (context, state) => const SettingsScreen(),
+        ),
+        GoRoute(
+          path: '/profile/help',
+          name: 'help',
+          builder: (context, state) => const HelpCenterScreen(),
+        ),
+        GoRoute(
+          path: '/profile/about',
+          name: 'about',
+          builder: (context, state) => const AboutScreen(),
+        ),
+      ],
     ),
 
     // AI Assistant

@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/models/doctor.dart';
-import '../../data/repositories/fake_doctors_repository.dart';
+import '../../data/repositories/doctor_repository.dart';
 
 /// Doctors list screen with filters
 class DoctorsListScreen extends StatefulWidget {
@@ -14,11 +14,12 @@ class DoctorsListScreen extends StatefulWidget {
 }
 
 class _DoctorsListScreenState extends State<DoctorsListScreen> {
-  final _repository = FakeDoctorsRepository();
+  final _repository = DoctorRepository();
   DoctorSpecialty? _selectedSpecialty;
   bool _showOnlyAvailableToday = false;
   List<Doctor>? _doctors;
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -28,16 +29,24 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
 
   Future<void> _loadDoctors() async {
     setState(() => _isLoading = true);
-    
-    final doctors = await _repository.getDoctors(
-      specialty: _selectedSpecialty,
-      availableToday: _showOnlyAvailableToday ? true : null,
-    );
-    
-    setState(() {
-      _doctors = doctors;
-      _isLoading = false;
-    });
+    try {
+      final doctors = await _repository.getDoctors(
+        specialty: _selectedSpecialty,
+        availableToday: _showOnlyAvailableToday ? true : null,
+      );
+      if (!mounted) return;
+      setState(() {
+        _doctors = doctors;
+        _error = null;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -79,10 +88,7 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Specialty filter
-                Text(
-                  'Specialty',
-                  style: theme.textTheme.labelMedium,
-                ),
+                Text('Specialty', style: theme.textTheme.labelMedium),
                 const SizedBox(height: AppSpacing.sm),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -133,47 +139,50 @@ class _DoctorsListScreenState extends State<DoctorsListScreen> {
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? _LoadError(message: _error!, onRetry: _loadDoctors)
                 : _doctors == null || _doctors!.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.medical_services_outlined,
-                              size: 64,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            Text(
-                              'No doctors found',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            Text(
-                              'Try adjusting your filters',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.medical_services_outlined,
+                          size: 64,
+                          color: colorScheme.onSurfaceVariant,
                         ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadDoctors,
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          itemCount: _doctors!.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-                          itemBuilder: (context, index) {
-                            final doctor = _doctors![index];
-                            return _DoctorCard(
-                              doctor: doctor,
-                              onTap: () {
-                                context.push('/doctors/${doctor.id}');
-                              },
-                            );
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'No doctors found',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        Text(
+                          'Try adjusting your filters',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadDoctors,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      itemCount: _doctors!.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.md),
+                      itemBuilder: (context, index) {
+                        final doctor = _doctors![index];
+                        return _DoctorCard(
+                          doctor: doctor,
+                          onTap: () {
+                            context.push('/doctors/${doctor.id}');
                           },
-                        ),
-                      ),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ],
       ),
@@ -216,10 +225,7 @@ class _FilterChip extends StatelessWidget {
 
 /// Doctor card widget
 class _DoctorCard extends StatelessWidget {
-  const _DoctorCard({
-    required this.doctor,
-    required this.onTap,
-  });
+  const _DoctorCard({required this.doctor, required this.onTap});
 
   final Doctor doctor;
   final VoidCallback onTap;
@@ -241,12 +247,17 @@ class _DoctorCard extends StatelessWidget {
               CircleAvatar(
                 radius: 36,
                 backgroundColor: colorScheme.primaryContainer,
-                child: Text(
-                  doctor.name.substring(4, 6).toUpperCase(),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: colorScheme.primary,
-                  ),
-                ),
+                backgroundImage: doctor.photoUrl == null
+                    ? null
+                    : NetworkImage(doctor.photoUrl!),
+                child: doctor.photoUrl == null
+                    ? Text(
+                        _initials(doctor.name),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: colorScheme.primary,
+                        ),
+                      )
+                    : null,
               ),
               const SizedBox(width: AppSpacing.md),
               // Details
@@ -262,7 +273,7 @@ class _DoctorCard extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      doctor.specialty.displayName,
+                      doctor.specialtyText,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colorScheme.primary,
                       ),
@@ -280,11 +291,7 @@ class _DoctorCard extends StatelessWidget {
                     Row(
                       children: [
                         // Rating
-                        Icon(
-                          Icons.star,
-                          size: 16,
-                          color: Colors.amber[700],
-                        ),
+                        Icon(Icons.star, size: 16, color: Colors.amber[700]),
                         const SizedBox(width: AppSpacing.xs),
                         Text(
                           doctor.ratingText,
@@ -345,14 +352,39 @@ class _DoctorCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Icon(
-                Icons.chevron_right,
-                color: colorScheme.onSurfaceVariant,
-              ),
+              Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
             ],
           ),
         ),
       ),
     );
   }
+
+  String _initials(String name) {
+    final words = name.replaceFirst(RegExp(r'^Dr\.?\s*'), '').split(' ');
+    if (words.isEmpty || words.first.isEmpty) return '?';
+    return words.first[0].toUpperCase();
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Unable to load doctors: $message', textAlign: TextAlign.center),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
+    ),
+  );
 }

@@ -22,18 +22,26 @@ class Validators {
     return null;
   }
 
-  /// Validate password (minimum 8 characters)
+  /// Validate a new password with the app's password policy.
   static String? password(String? value) {
     if (value == null || value.isEmpty) {
       return 'Password is required';
     }
 
-    if (value.length < 8) {
-      return 'Password must be at least 8 characters';
-    }
-
     if (value.length > 128) {
       return 'Password must be less than 128 characters';
+    }
+
+    if (value.length <= 8) {
+      return 'Password must be more than 8 characters';
+    }
+
+    if (!RegExp(r'[0-9]').hasMatch(value)) {
+      return 'Password must contain at least one number';
+    }
+
+    if (!RegExp(r'[^A-Za-z0-9\s]').hasMatch(value)) {
+      return 'Password must contain at least one special character';
     }
 
     return null;

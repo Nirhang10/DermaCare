@@ -1,23 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../domain/models/prescription.dart';
-import '../../data/repositories/fake_prescriptions_repository.dart';
+import '../../data/repositories/prescriptions_repository.dart';
 
 /// Prescriptions list screen
-class PrescriptionsListScreen extends StatefulWidget {
+class PrescriptionsListScreen extends ConsumerStatefulWidget {
   const PrescriptionsListScreen({super.key});
 
   @override
-  State<PrescriptionsListScreen> createState() => _PrescriptionsListScreenState();
+  ConsumerState<PrescriptionsListScreen> createState() =>
+      _PrescriptionsListScreenState();
 }
 
-class _PrescriptionsListScreenState extends State<PrescriptionsListScreen> {
-  final _repository = FakePrescriptionsRepository();
+class _PrescriptionsListScreenState
+    extends ConsumerState<PrescriptionsListScreen> {
   List<Prescription>? _prescriptions;
   PrescriptionStatus? _selectedStatus;
   bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -26,12 +29,26 @@ class _PrescriptionsListScreenState extends State<PrescriptionsListScreen> {
   }
 
   Future<void> _loadPrescriptions() async {
-    setState(() => _isLoading = true);
-    final prescriptions = await _repository.getPrescriptions(status: _selectedStatus);
     setState(() {
-      _prescriptions = prescriptions;
-      _isLoading = false;
+      _isLoading = true;
+      _errorMessage = null;
     });
+    try {
+      final prescriptions = await ref
+          .read(prescriptionsRepositoryProvider)
+          .getPrescriptions(status: _selectedStatus);
+      if (!mounted) return;
+      setState(() {
+        _prescriptions = prescriptions;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Unable to load prescriptions. Please try again.';
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -40,9 +57,7 @@ class _PrescriptionsListScreenState extends State<PrescriptionsListScreen> {
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Prescriptions'),
-      ),
+      appBar: AppBar(title: const Text('My Prescriptions')),
       body: Column(
         children: [
           // Filter chips
@@ -81,36 +96,52 @@ class _PrescriptionsListScreenState extends State<PrescriptionsListScreen> {
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
+                : _errorMessage != null
+                ? _LoadError(
+                    message: _errorMessage!,
+                    onRetry: _loadPrescriptions,
+                  )
                 : _prescriptions == null || _prescriptions!.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.medical_information_outlined, size: 64, color: colorScheme.onSurfaceVariant),
-                            const SizedBox(height: AppSpacing.md),
-                            Text('No prescriptions found', style: theme.textTheme.titleMedium),
-                            Text(
-                              'Your prescriptions will appear here',
-                              style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.medical_information_outlined,
+                          size: 64,
+                          color: colorScheme.onSurfaceVariant,
                         ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadPrescriptions,
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          itemCount: _prescriptions!.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-                          itemBuilder: (context, index) {
-                            final prescription = _prescriptions![index];
-                            return _PrescriptionCard(
-                              prescription: prescription,
-                              onTap: () => context.push('/prescriptions/${prescription.id}'),
-                            );
-                          },
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'No prescriptions found',
+                          style: theme.textTheme.titleMedium,
                         ),
-                      ),
+                        Text(
+                          'Your prescriptions will appear here',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadPrescriptions,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      itemCount: _prescriptions!.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.md),
+                      itemBuilder: (context, index) {
+                        final prescription = _prescriptions![index];
+                        return _PrescriptionCard(
+                          prescription: prescription,
+                          onTap: () =>
+                              context.push('/prescriptions/${prescription.id}'),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ],
       ),
@@ -119,10 +150,7 @@ class _PrescriptionsListScreenState extends State<PrescriptionsListScreen> {
 }
 
 class _PrescriptionCard extends StatelessWidget {
-  const _PrescriptionCard({
-    required this.prescription,
-    required this.onTap,
-  });
+  const _PrescriptionCard({required this.prescription, required this.onTap});
 
   final Prescription prescription;
   final VoidCallback onTap;
@@ -146,6 +174,9 @@ class _PrescriptionCard extends StatelessWidget {
       case PrescriptionStatus.cancelled:
         statusColor = Colors.red;
         break;
+      case PrescriptionStatus.unknown:
+        statusColor = colorScheme.onSurfaceVariant;
+        break;
     }
 
     return Card(
@@ -162,18 +193,26 @@ class _PrescriptionCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       prescription.diagnosis,
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(AppRadius.small),
                     ),
                     child: Text(
                       prescription.status.displayName,
-                      style: theme.textTheme.labelSmall?.copyWith(color: statusColor, fontWeight: FontWeight.bold),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -181,12 +220,18 @@ class _PrescriptionCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [
-                  Icon(Icons.person_outline, size: 16, color: colorScheme.onSurfaceVariant),
+                  Icon(
+                    Icons.person_outline,
+                    size: 16,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
                       prescription.doctor?.name ?? 'Unknown Doctor',
-                      style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -194,11 +239,17 @@ class _PrescriptionCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.xs),
               Row(
                 children: [
-                  Icon(Icons.calendar_today, size: 16, color: colorScheme.onSurfaceVariant),
+                  Icon(
+                    Icons.calendar_today,
+                    size: 16,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: AppSpacing.xs),
                   Text(
                     'Prescribed ${prescription.dateText}',
-                    style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -227,7 +278,9 @@ class _PrescriptionCard extends StatelessWidget {
                       const SizedBox(width: AppSpacing.sm),
                       Text(
                         'Follow-up: ${prescription.followUpDate!.day}/${prescription.followUpDate!.month}/${prescription.followUpDate!.year}',
-                        style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.primary),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ],
                   ),
@@ -235,6 +288,30 @@ class _PrescriptionCard extends StatelessWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(onPressed: onRetry, child: const Text('Try again')),
+          ],
         ),
       ),
     );

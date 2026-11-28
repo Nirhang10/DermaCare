@@ -14,6 +14,10 @@ class ProfileScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final user = ref.watch(currentUserProvider);
+    final displayName = user?.displayName.trim() ?? '';
+    final initials = displayName.length > 1
+        ? displayName.substring(0, 2).toUpperCase()
+        : displayName.toUpperCase();
 
     return Scaffold(
       appBar: AppBar(
@@ -31,12 +35,11 @@ class ProfileScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 children: [
-                  // Profile Header
                   CircleAvatar(
                     radius: 48,
                     backgroundColor: colorScheme.primaryContainer,
                     child: Text(
-                      user.name.substring(0, 2).toUpperCase(),
+                      initials,
                       style: theme.textTheme.headlineMedium?.copyWith(
                         color: colorScheme.primary,
                       ),
@@ -44,7 +47,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    user.name,
+                    user.displayName,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),

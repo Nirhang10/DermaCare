@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:dio/dio.dart';
 
 /// Intelligent, responsive skincare assistant service
@@ -22,15 +23,15 @@ Keep answers under 40 words so voice is fast and adorable!
 
   void _initializeConversation() {
     if (_conversationHistory.isEmpty) {
-      _conversationHistory.add({
-        'role': 'system',
-        'content': _systemPrompt,
-      });
+      _conversationHistory.add({'role': 'system', 'content': _systemPrompt});
     }
   }
 
   /// Get AI response with intelligent local NLP first, or cloud fallback
-  Future<String> getResponse(String userMessage, {String currentRoute = ''}) async {
+  Future<String> getResponse(
+    String userMessage, {
+    String currentRoute = '',
+  }) async {
     final cleanInput = userMessage.trim();
     if (cleanInput.isEmpty) {
       return "Hehe! I'm listening! Tell me what's on your mind! 🌸✨";
@@ -80,7 +81,16 @@ Keep answers under 40 words so voice is fast and adorable!
     final lower = message.toLowerCase();
 
     // 1. Greetings & Namaste
-    if (_hasAny(lower, ['hello', 'hi', 'hey', 'namaste', 'morning', 'evening', 'afternoon', 'sup'])) {
+    if (_hasAny(lower, [
+      'hello',
+      'hi',
+      'hey',
+      'namaste',
+      'morning',
+      'evening',
+      'afternoon',
+      'sup',
+    ])) {
       final greetings = [
         "Yahoo! ✨ Namaste! I'm Dermi, your little skincare buddy! Ready to glow today? 💖",
         "Hello beautiful friend! 🌸 Dermi is super happy to see you! How is your skin feeling today? ✨",
@@ -90,7 +100,13 @@ Keep answers under 40 words so voice is fast and adorable!
     }
 
     // 2. Identity & Mascot Questions
-    if (_hasAny(lower, ['who are you', 'what are you', 'your name', 'what can you do', 'who made you'])) {
+    if (_hasAny(lower, [
+      'who are you',
+      'what are you',
+      'your name',
+      'what can you do',
+      'who made you',
+    ])) {
       return "I'm Dermi! 💧 Your cute, glowing skincare mascot for DermaCare! I track your hydration, share skincare tips, and guide you to top doctors in Nepal! 🌸✨";
     }
 
@@ -100,23 +116,48 @@ Keep answers under 40 words so voice is fast and adorable!
     }
 
     // 4. Compliments & Affection
-    if (_hasAny(lower, ['cute', 'love you', 'sweet', 'pretty', 'adorable', 'good bot', 'best'])) {
+    if (_hasAny(lower, [
+      'cute',
+      'love you',
+      'sweet',
+      'pretty',
+      'adorable',
+      'good bot',
+      'best',
+    ])) {
       return "Awww! 🥰 You're making my cheeks blush pink! You are the absolute sweetest! Keep shining bright! 🌸✨";
     }
 
     // 5. Emotional Support & Bad Skin Days
-    if (_hasAny(lower, ['ugly', 'insecure', 'bad skin', 'hate my face', 'sad', 'crying', 'depressed', 'breakout today'])) {
+    if (_hasAny(lower, [
+      'ugly',
+      'insecure',
+      'bad skin',
+      'hate my face',
+      'sad',
+      'crying',
+      'depressed',
+      'breakout today',
+    ])) {
       return "Aww, big warm hug! 💖 Please remember: texture and breakouts are completely normal! Your skin does not define your beauty. Treat it gently and you will glow! 🌸✨";
     }
 
     // 6. Acne, Pimples, Breakouts
-    if (_hasAny(lower, ['acne', 'pimple', 'breakout', 'blackhead', 'whitehead', 'zit', 'blemish'])) {
-      return "For pesky breakouts: 🌿 Cleanse gently with Salicylic acid, never squeeze or pop, and keep hands off! For persistent acne, consult Dr. Anjali in our Doctors tab! 🩺✨";
+    if (_hasAny(lower, [
+      'acne',
+      'pimple',
+      'breakout',
+      'blackhead',
+      'whitehead',
+      'zit',
+      'blemish',
+    ])) {
+      return "For breakouts: 🌿 Cleanse gently, avoid squeezing or picking, and keep hands off your face. For persistent acne, consider booking a dermatologist in the Doctors tab. 🩺✨";
     }
 
     // 7. Dry Skin & Flakiness
     if (_hasAny(lower, ['dry', 'flaky', 'peeling', 'tight', 'winter'])) {
-      return "Dry skin remedy: 💧 Apply Hyaluronic acid while your skin is still damp, and seal with a ceramide moisturizer! Also drink your 8 glasses of water today! 🌸";
+      return "For dry skin: 💧 Apply moisturizer while your skin is still damp. Check your personal hydration goal on the Home screen too! 🌸";
     }
 
     // 8. Oily Skin & Greasiness
@@ -126,7 +167,7 @@ Keep answers under 40 words so voice is fast and adorable!
 
     // 9. Sunscreen & SPF
     if (_hasAny(lower, ['sunscreen', 'sun', 'spf', 'uv', 'sunburn'])) {
-      return "Sunscreen is Queen! ☀️ Even on cloudy Kathmandu days, UV rays penetrate clouds. Use SPF 50+ broad-spectrum every single morning! ✨";
+      return "Sunscreen is important! ☀️ UV rays can reach your skin even on cloudy days. Use a broad-spectrum sunscreen that suits your skin each morning. ✨";
     }
 
     // 10. Dark Spots, Scars, Pigmentation
@@ -136,31 +177,63 @@ Keep answers under 40 words so voice is fast and adorable!
 
     // 11. Water & Hydration Tracking
     if (_hasAny(lower, ['water', 'drink', 'hydrate', 'thirst', 'glass'])) {
-      return "Glug, glug, glug! 💧 Drinking 8 glasses of water boosts skin elasticity and natural glow! Log a glass on your Home screen right now! 🌸✨";
+      return "Stay hydrated! 💧 Check your personal water goal and log your intake on the Home screen. 🌸✨";
     }
 
     // 12. Doctors & Appointments
-    if (_hasAny(lower, ['doctor', 'appointment', 'hospital', 'clinic', 'dermatologist', 'mediciti', 'patan'])) {
+    if (_hasAny(lower, [
+      'doctor',
+      'appointment',
+      'hospital',
+      'clinic',
+      'dermatologist',
+      'mediciti',
+      'patan',
+    ])) {
       return "We have wonderful Nepal dermatologists available! 🩺 Tap 'Doctors' in the bottom navigation to view profiles, reviews, and book video or clinic visits! 👨‍⚕️✨";
     }
 
     // 13. Skincare Routine Steps
-    if (_hasAny(lower, ['routine', 'step', 'order', 'am routine', 'pm routine'])) {
+    if (_hasAny(lower, [
+      'routine',
+      'step',
+      'order',
+      'am routine',
+      'pm routine',
+    ])) {
       return "Golden routine order: 🧼 1. Gentle Cleanser -> 2. Toner -> 3. Active Serum -> 4. Moisturizer -> 5. Sunscreen (Day)! Night: double cleanse and moisturize! 🌙✨";
     }
 
     // 14. Retinol / Anti-aging
-    if (_hasAny(lower, ['retinol', 'wrinkle', 'aging', 'fine line', 'anti aging'])) {
+    if (_hasAny(lower, [
+      'retinol',
+      'wrinkle',
+      'aging',
+      'fine line',
+      'anti aging',
+    ])) {
       return "Retinol magic: 🌙 Always start slow (2 nights a week) at bedtime. Use the sandwich method (moisturizer, retinol, moisturizer) and NEVER skip SPF! ☀️";
     }
 
     // 15. Sensitive Skin & Redness
-    if (_hasAny(lower, ['sensitive', 'redness', 'burn', 'irritat', 'eczema', 'rosacea'])) {
+    if (_hasAny(lower, [
+      'sensitive',
+      'redness',
+      'burn',
+      'irritat',
+      'eczema',
+      'rosacea',
+    ])) {
       return "Gentle care: 🌿 Stop all strong acids. Use soothing Centella (Cica), panthenol, and fragrance-free formulas until your skin barrier heals! 💖";
     }
 
     // 16. Current Screen Context
-    if (_hasAny(lower, ['where am i', 'what screen', 'explain screen', 'this page'])) {
+    if (_hasAny(lower, [
+      'where am i',
+      'what screen',
+      'explain screen',
+      'this page',
+    ])) {
       return _getScreenContextMessage(currentRoute);
     }
 

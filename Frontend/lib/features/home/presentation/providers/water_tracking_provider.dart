@@ -1,104 +1,109 @@
-import 'dart:convert';
-
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../domain/models/water_tracking.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../domain/models/water_tracking.dart';
 
 part 'water_tracking_provider.g.dart';
 
+final notificationServiceProvider = Provider<NotificationService>(
+  (ref) => NotificationService(),
+);
+
 @Riverpod(keepAlive: true)
 class WaterTrackingNotifier extends _$WaterTrackingNotifier {
-  static const String _storageKey = 'water_tracking_data';
-  late SharedPreferences _prefs;
+  late ApiClient _api;
   late NotificationService _notificationService;
+  Future<void> _operationQueue = Future<void>.value();
+  bool _remindersEnabled = false;
 
   @override
   Future<WaterTracking> build() async {
-    _prefs = await SharedPreferences.getInstance();
-    _notificationService = NotificationService();
+    _api = ref.read(apiClientProvider);
+    _notificationService = ref.read(notificationServiceProvider);
     await _notificationService.initialize();
-    return _loadTodayData();
-  }
-
-  WaterTracking _loadTodayData() {
-    final today = DateTime.now();
-    final todayKey = '${today.year}-${today.month}-${today.day}';
-    final json = _prefs.getString('${_storageKey}_$todayKey');
-
-    if (json != null) {
-      try {
-        return WaterTracking.fromJson(jsonDecode(json));
-      } catch (e) {
-        print('Error loading water tracking data: $e');
-      }
+    final tracking = await _fetchTracking();
+    final reminderResponse = await _api.get<Map<String, dynamic>>(
+      '/routines/reminders/',
+    );
+    _remindersEnabled =
+        reminderResponse.data?['water_reminders_enabled'] as bool? ?? false;
+    if (_remindersEnabled) {
+      await _notificationService.scheduleWaterReminders();
     }
-
-    return WaterTracking(date: today, glassesCompleted: 0, timestamps: []);
+    return tracking;
   }
 
   Future<void> addGlass() async {
-    final current = await future;
+    final updated = await _runSerialized<WaterTracking?>(() async {
+      final current = await future;
+      if (current.glassesCompleted >= current.dailyGoal) return null;
 
-    if (current.glassesCompleted >= current.dailyGoal) {
-      return; // Already reached goal
-    }
+      await _api.post<Map<String, dynamic>>(
+        '/hydration/log/',
+        data: const {'glasses': 1},
+      );
+      final updated = await _fetchTracking();
+      state = AsyncData(updated);
+      return updated;
+    });
+    if (updated == null) return;
 
-    final updated = current.copyWith(
-      glassesCompleted: current.glassesCompleted + 1,
-      timestamps: [...current.timestamps, DateTime.now()],
-    );
+    if (!remindersEnabled) return;
 
-    await _saveData(updated);
-    state = AsyncData(updated);
-
-    // Show achievement notification
     await _notificationService.showGlassCompletedNotification(
       updated.glassesCompleted,
     );
 
     // Special notification when goal reached
     if (updated.goalReached) {
-      await _notificationService.showGoalReachedNotification();
+      await _notificationService.showGoalReachedNotification(updated.dailyGoal);
     }
   }
 
-  Future<void> removeGlass() async {
-    final current = await future;
-
-    if (current.glassesCompleted <= 0) {
-      return;
-    }
-
-    final updated = current.copyWith(
-      glassesCompleted: current.glassesCompleted - 1,
-      timestamps: current.timestamps.sublist(0, current.timestamps.length - 1),
+  Future<T> _runSerialized<T>(Future<T> Function() operation) {
+    final result = _operationQueue.then((_) => operation());
+    _operationQueue = result.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
     );
-
-    await _saveData(updated);
-    state = AsyncData(updated);
+    return result;
   }
 
-  Future<void> _saveData(WaterTracking data) async {
-    final todayKey = '${data.date.year}-${data.date.month}-${data.date.day}';
-    await _prefs.setString(
-      '${_storageKey}_$todayKey',
-      jsonEncode(data.toJson()),
-    );
+  Future<WaterTracking> _fetchTracking() async {
+    final response = await _api.get<Map<String, dynamic>>('/hydration/today/');
+    final data = response.data;
+    if (data == null) {
+      throw StateError('The server returned no hydration data.');
+    }
+    return WaterTracking.fromJson(data);
   }
 
   Future<void> enableReminders() async {
     await _notificationService.scheduleWaterReminders();
-    await _prefs.setBool('water_reminders_enabled', true);
+    try {
+      await _api.put<Map<String, dynamic>>(
+        '/routines/reminders/',
+        data: const {'water_reminders_enabled': true},
+      );
+      _remindersEnabled = true;
+    } catch (_) {
+      await _notificationService.cancelAllReminders();
+      rethrow;
+    }
   }
 
   Future<void> disableReminders() async {
+    await _api.put<Map<String, dynamic>>(
+      '/routines/reminders/',
+      data: const {'water_reminders_enabled': false},
+    );
+    _remindersEnabled = false;
     await _notificationService.cancelAllReminders();
-    await _prefs.setBool('water_reminders_enabled', false);
   }
 
   bool get remindersEnabled {
-    return _prefs.getBool('water_reminders_enabled') ?? false;
+    return _remindersEnabled;
   }
 }

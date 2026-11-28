@@ -23,6 +23,20 @@ def test_validation_error_formatting():
     assert "email" in data["error"]["details"]
 
 
+def test_single_detail_validation_error_has_readable_message():
+    factory = APIRequestFactory()
+    request = Request(factory.post("/test/"))
+    context = {"request": request}
+    message = "Invalid credentials. Please verify your email/phone and password."
+    exc = exceptions.ValidationError({"detail": [message]})
+
+    response = custom_exception_handler(exc, context)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data["error"]["message"] == message
+    assert response.data["error"]["details"] is None
+
+
 def test_not_found_formatting():
     factory = APIRequestFactory()
     request = Request(factory.get("/missing/"))

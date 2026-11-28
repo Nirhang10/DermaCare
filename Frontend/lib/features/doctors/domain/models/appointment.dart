@@ -45,30 +45,40 @@ enum AppointmentType {
 /// Time slot for appointments
 class TimeSlot {
   const TimeSlot({
+    this.id = '',
     required this.startTime,
     required this.endTime,
     required this.isAvailable,
+    this.range,
   });
 
+  final String id;
   final DateTime startTime;
   final DateTime endTime;
   final bool isAvailable;
+  final String? range;
 
-  String get timeRange {
+  String get timeRange => range ?? _formattedRange;
+
+  String get _formattedRange {
     final start = '${startTime.hour.toString().padLeft(2, '0')}:${startTime.minute.toString().padLeft(2, '0')}';
     final end = '${endTime.hour.toString().padLeft(2, '0')}:${endTime.minute.toString().padLeft(2, '0')}';
     return '$start - $end';
   }
 
   TimeSlot copyWith({
+    String? id,
     DateTime? startTime,
     DateTime? endTime,
     bool? isAvailable,
+    String? range,
   }) {
     return TimeSlot(
+      id: id ?? this.id,
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       isAvailable: isAvailable ?? this.isAvailable,
+      range: range ?? this.range,
     );
   }
 }
@@ -88,6 +98,7 @@ class Appointment {
     this.notes,
     this.prescriptionId,
     this.meetingLink,
+    this.roomChannel,
     this.createdAt,
   });
 
@@ -103,6 +114,7 @@ class Appointment {
   final String? notes;
   final String? prescriptionId;
   final String? meetingLink;
+  final String? roomChannel;
   final DateTime? createdAt;
 
   String get dateText {
@@ -142,6 +154,7 @@ class Appointment {
     String? notes,
     String? prescriptionId,
     String? meetingLink,
+    String? roomChannel,
     DateTime? createdAt,
   }) {
     return Appointment(
@@ -157,6 +170,7 @@ class Appointment {
       notes: notes ?? this.notes,
       prescriptionId: prescriptionId ?? this.prescriptionId,
       meetingLink: meetingLink ?? this.meetingLink,
+      roomChannel: roomChannel ?? this.roomChannel,
       createdAt: createdAt ?? this.createdAt,
     );
   }

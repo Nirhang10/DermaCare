@@ -6,12 +6,14 @@ from routines.models import (
     HydrationGoal,
     ReminderPreference,
     RoutineTask,
+    RoutineTaskLog,
     UserRoutine,
 )
+from routines.services import get_local_kathmandu_date
 
 
 class RoutineTaskSerializer(serializers.ModelSerializer):
-    is_completed = serializers.BooleanField(default=False, read_only=True)
+    is_completed = serializers.SerializerMethodField()
 
     class Meta:
         model = RoutineTask
@@ -24,6 +26,13 @@ class RoutineTaskSerializer(serializers.ModelSerializer):
             "product_type",
             "is_completed",
         )
+
+    def get_is_completed(self, obj):
+        return RoutineTaskLog.objects.filter(
+            task=obj,
+            user=obj.routine.user,
+            log_date=get_local_kathmandu_date(),
+        ).exists()
 
 
 class UserRoutineSerializer(serializers.ModelSerializer):
@@ -62,6 +71,10 @@ class HydrationGoalSerializer(serializers.ModelSerializer):
 
 class CalculateHydrationRequestSerializer(serializers.Serializer):
     weight_kg = serializers.FloatField(required=False, min_value=20, max_value=300)
+
+
+class SetHydrationGoalRequestSerializer(serializers.Serializer):
+    daily_goal_glasses = serializers.IntegerField(min_value=4, max_value=16)
 
 
 class LogWaterIntakeRequestSerializer(serializers.Serializer):

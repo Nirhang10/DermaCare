@@ -244,7 +244,6 @@ class AssetPaths {
 class FeatureFlags {
   FeatureFlags._();
 
-  static const bool enableMockData = false; // Set to false to use real Django API & database
   static const bool enableDebugLogging = true;
   static const bool enableAnalytics = false; // Not implemented yet
   static const bool enableCrashReporting = false; // Not implemented yet

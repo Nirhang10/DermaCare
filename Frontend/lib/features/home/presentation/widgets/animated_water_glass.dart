@@ -26,7 +26,6 @@ class _AnimatedWaterGlassState extends State<AnimatedWaterGlass>
   late AnimationController _controller;
   late Animation<double> _fillAnimation;
   final AudioPlayer _audioPlayer = AudioPlayer();
-  double _previousProgress = 0.0;
 
   @override
   void initState() {
@@ -35,10 +34,10 @@ class _AnimatedWaterGlassState extends State<AnimatedWaterGlass>
       duration: const Duration(milliseconds: 800),
       vsync: this,
     );
-    _previousProgress = widget.current / widget.total;
+    final initialProgress = widget.current / widget.total;
     _fillAnimation = Tween<double>(
-      begin: _previousProgress,
-      end: _previousProgress,
+      begin: initialProgress,
+      end: initialProgress,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
@@ -56,13 +55,13 @@ class _AnimatedWaterGlassState extends State<AnimatedWaterGlass>
 
   void _updateAnimation() {
     final newValue = widget.current / widget.total;
+    final currentValue = _fillAnimation.value;
 
     _fillAnimation = Tween<double>(
-      begin: _previousProgress,
+      begin: currentValue,
       end: newValue,
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
-    _previousProgress = newValue;
     _controller.forward(from: 0);
   }
 
@@ -117,26 +116,36 @@ class _AnimatedWaterGlassState extends State<AnimatedWaterGlass>
                 alignment: Alignment.bottomCenter,
                 children: [
                   // Water fill
-                  FractionallySizedBox(
-                    heightFactor: _fillAnimation.value,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Theme.of(context).colorScheme.primary
-                                .withOpacity(0.6),
-                            Theme.of(context).colorScheme.primary,
-                          ],
-                        ),
-                      ),
-                      child: CustomPaint(
-                        painter: WavePainter(
-                          animation: _controller,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Container(
+                            key: const ValueKey('water-glass-fill'),
+                            width: constraints.maxWidth,
+                            height:
+                                constraints.maxHeight * _fillAnimation.value,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Theme.of(context).colorScheme.primary
+                                      .withOpacity(0.6),
+                                  Theme.of(context).colorScheme.primary,
+                                ],
+                              ),
+                            ),
+                            child: CustomPaint(
+                              painter: WavePainter(
+                                animation: _controller,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
 

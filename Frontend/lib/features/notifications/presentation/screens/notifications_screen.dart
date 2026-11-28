@@ -1,125 +1,126 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../data/repositories/notification_repository.dart';
+import '../../domain/models/notification_item.dart';
 
-class NotificationsScreen extends StatefulWidget {
+class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
 
   @override
-  State<NotificationsScreen> createState() => _NotificationsScreenState();
-}
-
-class _NotificationsScreenState extends State<NotificationsScreen> {
-  final List<_NotificationItem> _notifications = [
-    const _NotificationItem(
-      icon: Icons.calendar_today,
-      title: 'Appointment reminder',
-      body: 'Your video consultation is in 2 days.',
-      time: '10 min ago',
-      unread: true,
-    ),
-    const _NotificationItem(
-      icon: Icons.water_drop_outlined,
-      title: 'Hydration reminder',
-      body: 'Time to drink a glass of water.',
-      time: '1 hour ago',
-      unread: true,
-    ),
-    const _NotificationItem(
-      icon: Icons.medication_outlined,
-      title: 'Prescription update',
-      body: 'Your dermatologist added new care notes.',
-      time: 'Yesterday',
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final notificationsAsync = ref.watch(notificationsProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
           TextButton(
-            onPressed: () {
-              setState(() {
-                for (var index = 0; index < _notifications.length; index++) {
-                  final item = _notifications[index];
-                  _notifications[index] = _NotificationItem(
-                    icon: item.icon,
-                    title: item.title,
-                    body: item.body,
-                    time: item.time,
-                    unread: false,
-                  );
-                }
-              });
-            },
+            onPressed: () => _markAllRead(context, ref),
             child: const Text('Mark all read'),
           ),
         ],
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        itemCount: _notifications.length,
-        separatorBuilder: (_, _) => const Divider(),
-        itemBuilder: (context, index) {
-          final notification = _notifications[index];
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              vertical: AppSpacing.sm,
-              horizontal: AppSpacing.sm,
+      body: notificationsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Unable to load notifications: $error',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                FilledButton(
+                  onPressed: () => ref.invalidate(notificationsProvider),
+                  child: const Text('Retry'),
+                ),
+              ],
             ),
-            leading: CircleAvatar(
-              backgroundColor: notification.unread
-                  ? theme.colorScheme.primaryContainer
-                  : theme.colorScheme.surfaceContainerHighest,
-              child: Icon(notification.icon),
-            ),
-            title: Text(
-              notification.title,
-              style: notification.unread
-                  ? theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    )
-                  : theme.textTheme.titleSmall,
-            ),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text('${notification.body}\n${notification.time}'),
-            ),
-            onTap: () {
-              setState(() {
-                final item = _notifications[index];
-                _notifications[index] = _NotificationItem(
-                  icon: item.icon,
-                  title: item.title,
-                  body: item.body,
-                  time: item.time,
-                  unread: false,
-                );
-              });
+          ),
+        ),
+        data: (notifications) {
+          if (notifications.isEmpty) {
+            return const Center(child: Text('You have no notifications.'));
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            itemCount: notifications.length,
+            separatorBuilder: (_, _) => const Divider(),
+            itemBuilder: (context, index) {
+              final notification = notifications[index];
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                  horizontal: AppSpacing.sm,
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: notification.isUnread
+                      ? theme.colorScheme.primaryContainer
+                      : theme.colorScheme.surfaceContainerHighest,
+                  child: Icon(notification.icon),
+                ),
+                title: Text(
+                  notification.title,
+                  style: notification.isUnread
+                      ? theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        )
+                      : theme.textTheme.titleSmall,
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: Text(
+                    '${notification.body}\n${notification.relativeTime}',
+                  ),
+                ),
+                onTap: notification.isUnread
+                    ? () => _markRead(context, ref, notification)
+                    : null,
+              );
             },
           );
         },
       ),
     );
   }
-}
 
-class _NotificationItem {
-  const _NotificationItem({
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.time,
-    this.unread = false,
-  });
+  Future<void> _markRead(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationItem notification,
+  ) async {
+    try {
+      await ref.read(notificationRepositoryProvider).markRead(notification.id);
+      ref.invalidate(notificationsProvider);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not mark notification as read: $error'),
+          ),
+        );
+      }
+    }
+  }
 
-  final IconData icon;
-  final String title;
-  final String body;
-  final String time;
-  final bool unread;
+  Future<void> _markAllRead(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(notificationRepositoryProvider).markAllRead();
+      ref.invalidate(notificationsProvider);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not mark notifications as read: $error'),
+          ),
+        );
+      }
+    }
+  }
 }

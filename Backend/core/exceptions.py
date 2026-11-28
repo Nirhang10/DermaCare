@@ -92,7 +92,11 @@ def custom_exception_handler(exc, context):
 
     # Normalise details if it's just {"detail": "..."}
     if isinstance(details, dict) and "detail" in details and len(details) == 1:
-        message = str(details["detail"])
+        detail = details["detail"]
+        if isinstance(detail, (list, tuple)):
+            message = "; ".join(str(item) for item in detail)
+        else:
+            message = str(detail)
         details = None
 
     response.data = {

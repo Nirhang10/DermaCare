@@ -76,6 +76,11 @@ class SkinProfile(CoreBaseModel):
         blank=True,
         help_text="Primary concerns (e.g. acne, darkSpots, wrinkles, redness, dryness, oiliness)",
     )
+    allergies = models.JSONField(default=list, blank=True)
+    current_medications = models.TextField(blank=True)
+    is_pregnant = models.BooleanField(default=False)
+    is_breastfeeding = models.BooleanField(default=False)
+    additional_notes = models.TextField(blank=True)
     goals = models.JSONField(
         default=list,
         blank=True,

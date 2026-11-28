@@ -1,7 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../../../core/storage/local_storage_service.dart';
-import '../../../auth/presentation/providers/auth_provider_simple.dart';
 import '../../domain/models/hydration_profile.dart';
 import '../../domain/models/lifestyle_profile.dart';
 import '../../domain/models/onboarding_data.dart';
@@ -42,32 +42,53 @@ class Onboarding extends _$Onboarding {
 
   /// Complete onboarding
   Future<void> complete(MedicalHistory medicalHistory) async {
-    // Provide sensible defaults if any prior step was bypassed or disposed
-    final finalSkinProfile = state.skinProfile ??
-        const SkinProfile(
-          skinType: SkinType.combination,
-          concerns: [SkinConcern.acne],
-          goals: [SkinGoal.clearSkin],
-        );
-    final finalLifestyleProfile = state.lifestyleProfile ??
-        const LifestyleProfile(
-          sleepHours: 7,
-          activityLevel: ActivityLevel.moderate,
-          stressLevel: StressLevel.moderate,
-        );
-    final finalHydrationProfile = state.hydrationProfile ??
-        const HydrationProfile(
-          weightKg: 60.0,
-          dailyGoalML: 2000,
-        );
+    final skinProfile = state.skinProfile;
+    final lifestyleProfile = state.lifestyleProfile;
+    final hydrationProfile = state.hydrationProfile;
+    if (skinProfile == null ||
+        lifestyleProfile == null ||
+        hydrationProfile == null) {
+      throw StateError('Complete each onboarding step before continuing.');
+    }
 
-    // Update with complete profile & auto-consent
-    state = state.copyWith(
-      skinProfile: finalSkinProfile,
-      lifestyleProfile: finalLifestyleProfile,
-      hydrationProfile: finalHydrationProfile,
-      medicalHistory: medicalHistory,
-      privacyConsentGiven: true,
+    final api = ref.read(apiClientProvider);
+    await api.patch(
+      '/profile/skin/',
+      data: {
+        'skin_type': skinProfile.skinType.name,
+        'concerns': skinProfile.concerns
+            .map((concern) => concern.name)
+            .toList(),
+        'goals': skinProfile.goals.map((goal) => goal.name).toList(),
+        'conditions': medicalHistory.skinConditions
+            .where((condition) => condition.name != 'none')
+            .map((condition) => condition.name)
+            .toList(),
+        'allergies': medicalHistory.allergies
+            .where((allergy) => allergy.name != 'none')
+            .map((allergy) => allergy.displayName)
+            .toList(),
+        'current_medications': medicalHistory.currentMedications ?? '',
+        'is_pregnant': medicalHistory.isPregnant,
+        'is_breastfeeding': medicalHistory.isBreastfeeding,
+        'additional_notes': medicalHistory.additionalNotes ?? '',
+      },
+    );
+    await api.patch(
+      '/profile/lifestyle/',
+      data: {
+        'sleep_hours': lifestyleProfile.sleepHours,
+        'stress_level': lifestyleProfile.stressLevel.name,
+        'activity_level': lifestyleProfile.activityLevel.name,
+      },
+    );
+    await api.put(
+      '/hydration/goal/',
+      data: {'daily_goal_glasses': hydrationProfile.glassesPerDay},
+    );
+    await api.put(
+      '/routines/reminders/',
+      data: {'water_reminders_enabled': hydrationProfile.remindersEnabled},
     );
 
     // Save onboarding completion to local storage
@@ -79,14 +100,6 @@ class Onboarding extends _$Onboarding {
       given: true,
       timestamp: DateTime.now(),
     );
-
-    // Mark user as onboarded in auth state
-    final currentUser = ref.read(currentUserProvider);
-    if (currentUser != null) {
-      // In real app, would call API to update user.isOnboarded
-      // For now, we'll just update local state via auth provider
-      // This is handled by the router redirect logic
-    }
 
     // Reset onboarding state
     state = const OnboardingData();

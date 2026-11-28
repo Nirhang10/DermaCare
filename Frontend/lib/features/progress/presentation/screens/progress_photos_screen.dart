@@ -1,36 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../data/repositories/progress_repository.dart';
 import '../../domain/models/progress_photo.dart';
-import '../../data/repositories/fake_progress_repository.dart';
 
-class ProgressPhotosScreen extends StatefulWidget {
+class ProgressPhotosScreen extends ConsumerStatefulWidget {
   const ProgressPhotosScreen({super.key});
 
   @override
-  State<ProgressPhotosScreen> createState() => _ProgressPhotosScreenState();
+  ConsumerState<ProgressPhotosScreen> createState() =>
+      _ProgressPhotosScreenState();
 }
 
-class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
-  final _repository = FakeProgressRepository();
+class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
   List<ProgressPhoto>? _photos;
-  List<PhotoComparison>? _comparisons;
   bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _loadPhotos();
   }
 
-  Future<void> _loadData() async {
-    final photos = await _repository.getPhotos();
-    final comparisons = await _repository.getAutoComparisons();
+  Future<void> _loadPhotos() async {
     setState(() {
-      _photos = photos;
-      _comparisons = comparisons;
-      _isLoading = false;
+      _isLoading = true;
+      _errorMessage = null;
     });
+    try {
+      final photos = await ref.read(progressRepositoryProvider).getPhotos();
+      if (!mounted) return;
+      setState(() {
+        _photos = photos;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Unable to load progress photos. Please try again.';
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -42,94 +54,132 @@ class _ProgressPhotosScreenState extends State<ProgressPhotosScreen> {
       appBar: AppBar(title: const Text('Progress Photos')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_comparisons != null && _comparisons!.isNotEmpty) ...[
-                    Text('Before & After', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+          : _errorMessage != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_errorMessage!, textAlign: TextAlign.center),
                     const SizedBox(height: AppSpacing.md),
-                    ...(_comparisons!.map((comp) => Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.md),
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        children: [
-                                          Container(height: 150, color: colorScheme.surfaceContainerHighest, child: const Center(child: Icon(Icons.image, size: 48))),
-                                          const SizedBox(height: AppSpacing.xs),
-                                          Text('Before', style: theme.textTheme.labelMedium),
-                                          Text(comp.beforePhoto.dateText, style: theme.textTheme.bodySmall),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.md),
-                                    Expanded(
-                                      child: Column(
-                                        children: [
-                                          Container(height: 150, color: colorScheme.surfaceContainerHighest, child: const Center(child: Icon(Icons.image, size: 48))),
-                                          const SizedBox(height: AppSpacing.xs),
-                                          Text('After', style: theme.textTheme.labelMedium),
-                                          Text(comp.afterPhoto.dateText, style: theme.textTheme.bodySmall),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.md),
-                                Container(
-                                  padding: const EdgeInsets.all(AppSpacing.sm),
-                                  decoration: BoxDecoration(color: colorScheme.primaryContainer.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(AppRadius.small)),
-                                  child: Text('${comp.durationText} of progress', style: theme.textTheme.bodyMedium?.copyWith(color: colorScheme.primary)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ))),
-                    const SizedBox(height: AppSpacing.xl),
-                  ],
-                  Text('All Photos', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: AppSpacing.md),
-                  if (_photos == null || _photos!.isEmpty)
-                    Center(child: Text('No photos yet', style: theme.textTheme.bodyMedium))
-                  else
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: AppSpacing.sm, mainAxisSpacing: AppSpacing.sm),
-                      itemCount: _photos!.length,
-                      itemBuilder: (context, index) {
-                        final photo = _photos![index];
-                        return Card(
-                          child: Column(
-                            children: [
-                              Expanded(child: Container(color: colorScheme.surfaceContainerHighest, child: const Center(child: Icon(Icons.image)))),
-                              Padding(
-                                padding: const EdgeInsets.all(AppSpacing.xs),
-                                child: Column(
-                                  children: [
-                                    Text(photo.type.displayName, style: theme.textTheme.labelSmall),
-                                    Text(photo.dateText, style: theme.textTheme.bodySmall),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                    FilledButton(
+                      onPressed: _loadPhotos,
+                      child: const Text('Try again'),
                     ),
-                ],
+                  ],
+                ),
               ),
+            )
+          : RefreshIndicator(
+              onRefresh: _loadPhotos,
+              child: _photos!.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        const SizedBox(height: 160),
+                        Icon(
+                          Icons.photo_library_outlined,
+                          size: 56,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        Text(
+                          'No progress photos yet',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Photos you have shared will appear here.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    )
+                  : GridView.builder(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: AppSpacing.sm,
+                            mainAxisSpacing: AppSpacing.sm,
+                            childAspectRatio: 0.72,
+                          ),
+                      itemCount: _photos!.length,
+                      itemBuilder: (context, index) =>
+                          _PhotoCard(photo: _photos![index]),
+                    ),
             ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo capture coming soon')));
-        },
-        child: const Icon(Icons.add_a_photo),
+    );
+  }
+}
+
+class _PhotoCard extends StatelessWidget {
+  const _PhotoCard({required this.photo});
+
+  final ProgressPhoto photo;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Image.network(
+              photo.signedUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => ColoredBox(
+                color: colorScheme.surfaceContainerHighest,
+                child: const Center(child: Icon(Icons.broken_image_outlined)),
+              ),
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return ColoredBox(
+                  color: colorScheme.surfaceContainerHighest,
+                  child: const Center(child: CircularProgressIndicator()),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  photo.angle.replaceAll('_', ' '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  photo.dateText,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  '${photo.fileSizeText} · ${photo.contentType}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

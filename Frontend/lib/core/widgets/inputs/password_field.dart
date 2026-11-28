@@ -8,7 +8,7 @@ class PasswordField extends StatefulWidget {
     super.key,
     required this.controller,
     this.label = 'Password',
-    this.hint,
+    this.hint = 'At least 9 characters, including a number and symbol',
     this.validator,
     this.onChanged,
     this.onSubmitted,

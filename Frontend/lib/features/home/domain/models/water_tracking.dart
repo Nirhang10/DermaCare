@@ -7,7 +7,7 @@ class WaterTracking {
   WaterTracking({
     required this.date,
     required this.glassesCompleted,
-    this.dailyGoal = 8,
+    required this.dailyGoal,
     required this.timestamps,
   });
 
@@ -24,10 +24,14 @@ class WaterTracking {
   };
 
   factory WaterTracking.fromJson(Map<String, dynamic> json) {
+    final dailyGoal = json['dailyGoal'];
+    if (dailyGoal is! int || dailyGoal <= 0) {
+      throw const FormatException('Water tracking response has no valid goal.');
+    }
     return WaterTracking(
       date: DateTime.parse(json['date']),
       glassesCompleted: json['glassesCompleted'],
-      dailyGoal: json['dailyGoal'] ?? 8,
+      dailyGoal: dailyGoal,
       timestamps: (json['timestamps'] as List)
           .map((t) => DateTime.parse(t as String))
           .toList(),

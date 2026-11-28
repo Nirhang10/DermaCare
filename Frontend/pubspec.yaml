@@ -76,6 +76,7 @@ dependencies:
   # UI
   cupertino_icons: ^2.0.0
   flutter_svg: ^2.0.17
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

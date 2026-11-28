@@ -3,8 +3,7 @@ import '../../domain/models/auth_tokens_simple.dart';
 import '../../domain/models/login_request_simple.dart';
 import '../../domain/models/user_simple.dart';
 
-/// Abstract auth repository interface
-/// Allows swapping between fake and real implementations
+/// Abstract authentication repository interface.
 abstract class AuthRepository {
   /// Login with phone and password
   Future<Result<(User, AuthTokens)>> login(LoginRequest request);
@@ -24,7 +23,7 @@ abstract class AuthRepository {
   /// Update user profile
   Future<Result<User>> updateProfile({
     String? name,
-    String? email,
+    String? phone,
     DateTime? dateOfBirth,
   });
 

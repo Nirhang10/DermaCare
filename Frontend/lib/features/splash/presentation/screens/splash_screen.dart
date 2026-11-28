@@ -46,7 +46,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F1E15) : const Color(0xFFFBFBFB),
+      backgroundColor: isDark
+          ? const Color(0xFF0F1E15)
+          : const Color(0xFFFFFFFF),
       body: SizedBox.expand(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -66,7 +68,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          const Color(0xFFD4AF37).withOpacity(isDark ? 0.08 : 0.12),
+                          const Color(0xFFD4AF37)
+                              .withOpacity(isDark ? 0.08 : 0.12),
                           Colors.transparent,
                         ],
                       ),
@@ -85,7 +88,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          const Color(0xFF164E3F).withOpacity(isDark ? 0.20 : 0.08),
+                          const Color(0xFF164E3F)
+                              .withOpacity(isDark ? 0.20 : 0.08),
                           Colors.transparent,
                         ],
                       ),
@@ -106,10 +110,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
                         // Official Logo with elegant smooth entrance
                         Image.asset(
-                          'assets/images/logo/logo.png',
-                          width: 290,
-                          fit: BoxFit.contain,
-                        )
+                              'assets/images/logo/dermacare_logo.png',
+                              width: 300,
+                              fit: BoxFit.contain,
+                            )
                             .animate()
                             .fadeIn(duration: 900.ms, curve: Curves.easeOut)
                             .scale(
@@ -160,44 +164,54 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
                         // Interactive "Tap anywhere to continue" badge
                         GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _navigateToLogin,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colorScheme.primary.withOpacity(0.08),
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: colorScheme.primary.withOpacity(0.18),
-                                width: 1,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Tap anywhere to continue',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: isDark ? const Color(0xFF6FC2A5) : colorScheme.primary,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                    letterSpacing: 0.4,
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _navigateToLogin,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primary.withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(24),
+                                  border: Border.all(
+                                    color: colorScheme.primary.withOpacity(
+                                      0.18,
+                                    ),
+                                    width: 1,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 16,
-                                  color: isDark ? const Color(0xFF6FC2A5) : colorScheme.primary,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Tap anywhere to continue',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: isDark
+                                                ? const Color(0xFF6FC2A5)
+                                                : colorScheme.primary,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 13,
+                                            letterSpacing: 0.4,
+                                          ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.arrow_forward_rounded,
+                                      size: 16,
+                                      color: isDark
+                                          ? const Color(0xFF6FC2A5)
+                                          : colorScheme.primary,
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                          ),
-                        )
-                            .animate(onPlay: (controller) => controller.repeat(reverse: true))
+                              ),
+                            )
+                            .animate(
+                              onPlay: (controller) =>
+                                  controller.repeat(reverse: true),
+                            )
                             .fadeIn(delay: 600.ms, duration: 600.ms)
                             .scale(
                               begin: const Offset(0.98, 0.98),

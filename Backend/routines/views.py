@@ -13,6 +13,7 @@ from routines.serializers import (
     HydrationGoalSerializer,
     LogWaterIntakeRequestSerializer,
     ReminderPreferenceSerializer,
+    SetHydrationGoalRequestSerializer,
     ToggleTaskResponseSerializer,
     UserRoutineSerializer,
 )
@@ -140,6 +141,23 @@ class HydrationGoalView(APIView):
             user=request.user,
             defaults={"daily_goal_ml": 2000, "daily_goal_glasses": 8},
         )
+        return Response(HydrationGoalSerializer(goal).data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Set Hydration Target",
+        description="Stores the patient's selected daily target in 250ml glasses.",
+        request=SetHydrationGoalRequestSerializer,
+        responses={200: HydrationGoalSerializer},
+        tags=["Hydration"],
+    )
+    def put(self, request):
+        serializer = SetHydrationGoalRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        glasses = serializer.validated_data["daily_goal_glasses"]
+        goal, _ = HydrationGoal.objects.get_or_create(user=request.user)
+        goal.daily_goal_glasses = glasses
+        goal.daily_goal_ml = glasses * 250
+        goal.save(update_fields=["daily_goal_glasses", "daily_goal_ml", "updated_at"])
         return Response(HydrationGoalSerializer(goal).data, status=status.HTTP_200_OK)
 
 

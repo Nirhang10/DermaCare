@@ -1,88 +1,117 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../providers/routine_provider.dart';
 
-class RoutineScreen extends StatefulWidget {
+class RoutineScreen extends ConsumerWidget {
   const RoutineScreen({super.key});
 
-  @override
-  State<RoutineScreen> createState() => _RoutineScreenState();
-}
-
-class _RoutineScreenState extends State<RoutineScreen> {
-  final List<_RoutineItem> _morning = [
-    const _RoutineItem('Cleanser', 'Cleanse face gently', true),
-    const _RoutineItem('Toner', 'Apply a hydrating toner', true),
-    const _RoutineItem('Moisturizer', 'Apply even moisturizer', false),
-    const _RoutineItem('Sunscreen', 'SPF 50, broad spectrum', false),
-  ];
-  final List<_RoutineItem> _evening = [
-    const _RoutineItem('Cleanser', 'Remove sunscreen and makeup', false),
-    const _RoutineItem('Treatment', 'Apply prescribed serum', false),
-    const _RoutineItem('Night Cream', 'Seal in hydration', false),
-  ];
-
-  void _toggle(List<_RoutineItem> items, int index) {
-    setState(() {
-      final item = items[index];
-      items[index] = _RoutineItem(
-        item.title,
-        item.description,
-        !item.completed,
-      );
-    });
+  Future<void> _toggleTask(
+    BuildContext context,
+    WidgetRef ref,
+    RoutineTaskData task,
+  ) async {
+    try {
+      await ref
+          .read(apiClientProvider)
+          .post<Map<String, dynamic>>('/routines/tasks/${task.id}/toggle/');
+      ref.invalidate(currentRoutineProvider);
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update routine step: $error')),
+        );
+      }
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final completed = [
-      ..._morning,
-      ..._evening,
-    ].where((item) => item.completed).length;
-    final total = _morning.length + _evening.length;
+    final routineAsync = ref.watch(currentRoutineProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('My Skincare Routine')),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Today\'s Progress', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.sm),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.medium),
-                    child: LinearProgressIndicator(
-                      value: completed / total,
-                      minHeight: 10,
-                    ),
+      body: routineAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Text('Unable to load your routine: $error'),
+          ),
+        ),
+        data: (routine) {
+          final morning = routine.tasks
+              .where((task) => task.period.toLowerCase() == 'morning')
+              .toList();
+          final evening = routine.tasks
+              .where((task) => task.period.toLowerCase() == 'evening')
+              .toList();
+          final completed = routine.tasks
+              .where((task) => task.isCompleted)
+              .length;
+          final total = routine.tasks.length;
+
+          if (total == 0) {
+            return const Center(
+              child: Text('No routine has been assigned to your account yet.'),
+            );
+          }
+
+          return ListView(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(routine.title, style: theme.textTheme.titleMedium),
+                      const SizedBox(height: AppSpacing.sm),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.medium),
+                        child: LinearProgressIndicator(
+                          value: completed / total,
+                          minHeight: 10,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text('$completed of $total steps completed'),
+                      if (routine.disclaimer.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          routine.disclaimer,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text('$completed of $total steps completed'),
-                ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _RoutineSection(
-            title: 'Morning',
-            icon: Icons.wb_sunny_outlined,
-            items: _morning,
-            onToggle: (index) => _toggle(_morning, index),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _RoutineSection(
-            title: 'Evening',
-            icon: Icons.nightlight_outlined,
-            items: _evening,
-            onToggle: (index) => _toggle(_evening, index),
-          ),
-        ],
+              if (morning.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                _RoutineSection(
+                  title: 'Morning',
+                  icon: Icons.wb_sunny_outlined,
+                  tasks: morning,
+                  onToggle: (task) => _toggleTask(context, ref, task),
+                ),
+              ],
+              if (evening.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                _RoutineSection(
+                  title: 'Evening',
+                  icon: Icons.nightlight_outlined,
+                  tasks: evening,
+                  onToggle: (task) => _toggleTask(context, ref, task),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -92,14 +121,14 @@ class _RoutineSection extends StatelessWidget {
   const _RoutineSection({
     required this.title,
     required this.icon,
-    required this.items,
+    required this.tasks,
     required this.onToggle,
   });
 
   final String title;
   final IconData icon;
-  final List<_RoutineItem> items;
-  final ValueChanged<int> onToggle;
+  final List<RoutineTaskData> tasks;
+  final ValueChanged<RoutineTaskData> onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -113,31 +142,26 @@ class _RoutineSection extends StatelessWidget {
               children: [
                 Icon(icon, color: theme.colorScheme.primary),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
-                ),
+                Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
               ],
             ),
           ),
           const Divider(height: 1),
-          for (var index = 0; index < items.length; index++)
+          for (final task in tasks)
             CheckboxListTile(
-              value: items[index].completed,
-              onChanged: (_) => onToggle(index),
-              title: Text(items[index].title),
-              subtitle: Text(items[index].description),
+              value: task.isCompleted,
+              onChanged: (_) => onToggle(task),
+              title: Text(task.stepName),
+              subtitle: Text(
+                [
+                  task.instructions,
+                  if (task.productType.isNotEmpty) task.productType,
+                ].where((value) => value.isNotEmpty).join('\n'),
+              ),
               secondary: const Icon(Icons.shopping_bag_outlined),
             ),
         ],
       ),
     );
   }
-}
-
-class _RoutineItem {
-  const _RoutineItem(this.title, this.description, this.completed);
-
-  final String title;
-  final String description;
-  final bool completed;
 }

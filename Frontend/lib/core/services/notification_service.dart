@@ -3,6 +3,8 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 class NotificationService {
+  static const List<int> _reminderHours = [9, 11, 13, 15, 17, 19, 21];
+
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
   NotificationService._internal();
@@ -29,10 +31,16 @@ class NotificationService {
       requestBadgePermission: true,
       requestSoundPermission: true,
     );
+    const windowsSettings = WindowsInitializationSettings(
+      appName: 'DermaCare',
+      appUserModelId: 'Com.DermaCare.DermaCare',
+      guid: 'e712ba23-19ec-4b99-b1ec-13dcb16e5e30',
+    );
 
     const initSettings = InitializationSettings(
       android: androidSettings,
       iOS: iosSettings,
+      windows: windowsSettings,
     );
 
     final initialized = await _notifications.initialize(
@@ -70,22 +78,12 @@ class NotificationService {
 
   // Schedule daily water reminders (every 2 hours from 9 AM to 9 PM)
   Future<void> scheduleWaterReminders() async {
-    await _notifications.cancelAll(); // Clear existing
+    await cancelAllReminders();
 
-    final reminderTimes = [
-      9, // 9 AM
-      11, // 11 AM
-      13, // 1 PM
-      15, // 3 PM
-      17, // 5 PM
-      19, // 7 PM
-      21, // 9 PM
-    ];
-
-    for (int i = 0; i < reminderTimes.length; i++) {
+    for (var i = 0; i < _reminderHours.length; i++) {
       await _scheduleDailyNotification(
         id: i,
-        hour: reminderTimes[i],
+        hour: _reminderHours[i],
         minute: 0,
       );
     }
@@ -116,6 +114,7 @@ class NotificationService {
     const details = NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
+      windows: WindowsNotificationDetails(),
     );
 
     // Get motivational messages
@@ -180,6 +179,7 @@ class NotificationService {
     const details = NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
+      windows: WindowsNotificationDetails(),
     );
 
     await _notifications.show(
@@ -190,7 +190,7 @@ class NotificationService {
     );
   }
 
-  Future<void> showGoalReachedNotification() async {
+  Future<void> showGoalReachedNotification(int dailyGoal) async {
     const androidDetails = AndroidNotificationDetails(
       'water_achievement',
       'Water Achievements',
@@ -206,17 +206,21 @@ class NotificationService {
     const details = NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
+      windows: WindowsNotificationDetails(),
     );
 
     await _notifications.show(
       id: 2000,
       title: '🎉🎉 Amazing! Goal Reached! 🎉🎉',
-      body: 'You drank all 8 glasses today! Your skin is thanking you! 💧✨',
+      body: 'You reached your daily goal of $dailyGoal glasses! 💧✨',
       notificationDetails: details,
     );
   }
 
   Future<void> cancelAllReminders() async {
+    for (var id = 0; id < _reminderHours.length; id++) {
+      await _notifications.cancel(id: id);
+    }
     await _notifications.cancelAll();
   }
 }

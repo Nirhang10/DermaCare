@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
-import '../../data/repositories/fake_appointments_repository.dart';
+import '../../data/repositories/appointment_repository.dart';
 import '../../domain/models/appointment.dart';
 
 class AppointmentsListScreen extends StatefulWidget {
@@ -14,10 +14,11 @@ class AppointmentsListScreen extends StatefulWidget {
 
 class _AppointmentsListScreenState extends State<AppointmentsListScreen>
     with SingleTickerProviderStateMixin {
-  final _repository = FakeAppointmentsRepository.instance;
+  final _repository = AppointmentRepository();
   late final TabController _tabController;
   List<Appointment> _appointments = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -34,12 +35,21 @@ class _AppointmentsListScreenState extends State<AppointmentsListScreen>
 
   Future<void> _load() async {
     setState(() => _isLoading = true);
-    final appointments = await _repository.getAppointments();
-    if (!mounted) return;
-    setState(() {
-      _appointments = appointments;
-      _isLoading = false;
-    });
+    try {
+      final appointments = await _repository.getAppointments();
+      if (!mounted) return;
+      setState(() {
+        _appointments = appointments;
+        _error = null;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -74,6 +84,23 @@ class _AppointmentsListScreenState extends State<AppointmentsListScreen>
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Unable to load appointments: $_error',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton(onPressed: _load, child: const Text('Retry')),
+                  ],
+                ),
+              ),
+            )
           : TabBarView(
               controller: _tabController,
               children: [
@@ -139,11 +166,14 @@ class _AppointmentList extends StatelessWidget {
           child: ListTile(
             contentPadding: const EdgeInsets.all(AppSpacing.md),
             leading: CircleAvatar(
-              child: Text(
-                doctor?.name.replaceAll('Dr. ', '').substring(0, 1) ?? '?',
-              ),
+              backgroundImage: doctor?.photoUrl == null
+                  ? null
+                  : NetworkImage(doctor!.photoUrl!),
+              child: doctor?.photoUrl == null
+                  ? Text(_doctorInitial(doctor?.name))
+                  : null,
             ),
-            title: Text(doctor?.name ?? 'Unknown Doctor'),
+            title: Text(doctor?.name ?? 'Doctor'),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Text(
@@ -160,5 +190,11 @@ class _AppointmentList extends StatelessWidget {
         );
       },
     );
+  }
+
+  String _doctorInitial(String? name) {
+    if (name == null || name.trim().isEmpty) return '?';
+    final cleaned = name.replaceFirst(RegExp(r'^Dr\.?\s*'), '').trim();
+    return cleaned.isEmpty ? '?' : cleaned[0].toUpperCase();
   }
 }

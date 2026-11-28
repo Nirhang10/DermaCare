@@ -73,6 +73,11 @@ def test_skin_profile_creation_and_update(api_client, consented_user):
         "skin_tone": SkinTone.MEDIUM,
         "conditions": ["acne"],
         "concerns": ["acne", "oiliness", "largePores"],
+        "allergies": ["fragrance"],
+        "current_medications": "Topical retinoid",
+        "is_pregnant": False,
+        "is_breastfeeding": False,
+        "additional_notes": "Avoid fragranced products.",
         "goals": ["clearSkin", "oilControl"],
         "routine_level": RoutineLevel.INTERMEDIATE,
         "sun_exposure": "high",
@@ -83,11 +88,15 @@ def test_skin_profile_creation_and_update(api_client, consented_user):
     assert data["skin_type"] == "oily"
     assert "acne" in data["concerns"]
     assert data["routine_level"] == "intermediate"
+    assert data["allergies"] == ["fragrance"]
+    assert data["current_medications"] == "Topical retinoid"
+    assert data["additional_notes"] == "Avoid fragranced products."
 
     # Verify database model
     profile = SkinProfile.objects.get(user=consented_user)
     assert profile.skin_type == SkinType.OILY
     assert profile.concerns == ["acne", "oiliness", "largePores"]
+    assert profile.allergies == ["fragrance"]
 
 
 @pytest.mark.django_db

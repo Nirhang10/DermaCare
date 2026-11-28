@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
@@ -27,7 +28,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
+  bool _accountCreated = false;
   bool _agreedToTerms = false;
+  final Map<String, String> _serverErrors = {};
 
   @override
   void dispose() {
@@ -40,6 +43,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _handleRegister() async {
+    if (_accountCreated) {
+      setState(() => _isLoading = true);
+      try {
+        await _continueAfterRegistration();
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Account created, but consent could not be saved: $error',
+              ),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
+      }
+      return;
+    }
+
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -73,22 +97,93 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       final authState = ref.read(authProvider);
 
       if (authState.error != null) {
-        // Show error
+        final fieldErrors = <String, String>{};
+        for (final field in ['name', 'phone', 'email', 'password']) {
+          final message = _fieldErrorMessage(authState.errorDetails?[field]);
+          if (message != null) fieldErrors[field] = message;
+        }
+
+        if (fieldErrors.isNotEmpty) {
+          setState(() {
+            _serverErrors
+              ..clear()
+              ..addAll(fieldErrors);
+          });
+          _formKey.currentState?.validate();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(authState.error!),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        }
+        ref.read(authProvider.notifier).clearError();
+      } else if (authState.isAuthenticated) {
+        setState(() => _accountCreated = true);
+        await _continueAfterRegistration();
+      }
+    } catch (error) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(authState.error!),
+            content: Text(
+              _accountCreated
+                  ? 'Account created, but consent could not be saved: $error'
+                  : 'Registration could not be completed: $error',
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
-        ref.read(authProvider.notifier).clearError();
-      } else if (authState.isAuthenticated) {
-        // Success - navigate to onboarding for new users
-        context.go('/onboarding/welcome');
       }
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  Future<void> _continueAfterRegistration() async {
+    await _recordMandatoryPolicyConsent();
+    if (!mounted) return;
+    context.go('/onboarding/welcome');
+  }
+
+  Future<void> _recordMandatoryPolicyConsent() async {
+    final apiClient = ref.read(apiClientProvider);
+    final response = await apiClient.getPublic<List<dynamic>>(
+      '/consent/policies/',
+    );
+    final policies = response.data ?? const <dynamic>[];
+    final consents = policies
+        .whereType<Map<String, dynamic>>()
+        .where(
+          (policy) =>
+              policy['is_active'] == true && policy['is_mandatory'] == true,
+        )
+        .map(
+          (policy) => {
+            'policy_type': policy['policy_type'],
+            'version': policy['version'],
+          },
+        )
+        .toList();
+
+    await apiClient.post<Map<String, dynamic>>(
+      '/consent/accept/',
+      data: {'consents': consents},
+    );
+  }
+
+  String? _fieldErrorMessage(Object? value) {
+    if (value is String && value.isNotEmpty) return value;
+    if (value is List && value.isNotEmpty) return value.first.toString();
+    return null;
+  }
+
+  void _clearServerError(String field) {
+    if (_serverErrors.remove(field) != null) {
+      setState(() {});
     }
   }
 
@@ -130,7 +225,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   label: 'Full Name',
                   hint: 'Enter your name',
                   controller: _nameController,
-                  validator: Validators.name,
+                  validator: (value) =>
+                      _serverErrors['name'] ?? Validators.name(value),
+                  onChanged: (_) => _clearServerError('name'),
                   keyboardType: TextInputType.name,
                   textInputAction: TextInputAction.next,
                   enabled: !_isLoading,
@@ -145,6 +242,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _phoneController,
                   textInputAction: TextInputAction.next,
                   enabled: !_isLoading,
+                  validator: (value) =>
+                      _serverErrors['phone'] ?? Validators.phone(value),
+                  onChanged: (_) => _clearServerError('phone'),
                 ),
                 const SizedBox(height: AppSpacing.md),
 
@@ -153,7 +253,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   label: 'Email (Optional)',
                   hint: 'your.email@example.com',
                   controller: _emailController,
-                  validator: Validators.email,
+                  validator: (value) =>
+                      _serverErrors['email'] ?? Validators.email(value),
+                  onChanged: (_) => _clearServerError('email'),
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   enabled: !_isLoading,
@@ -166,6 +268,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 PasswordField(
                   controller: _passwordController,
                   label: 'Password',
+                  validator: (value) =>
+                      _serverErrors['password'] ?? Validators.password(value),
+                  onChanged: (_) => _clearServerError('password'),
                   textInputAction: TextInputAction.next,
                   enabled: !_isLoading,
                   autofillHints: const [AutofillHints.newPassword],
@@ -203,19 +308,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       children: [
                         const TextSpan(text: 'I agree to the '),
                         TextSpan(
-                          text: 'Terms of Service',
+                          text: 'Terms of Service and Privacy Policy',
                           style: TextStyle(
                             color: colorScheme.primary,
                             decoration: TextDecoration.underline,
                           ),
                         ),
-                        const TextSpan(text: ' and '),
-                        TextSpan(
-                          text: 'Privacy Policy',
-                          style: TextStyle(
-                            color: colorScheme.primary,
-                            decoration: TextDecoration.underline,
-                          ),
+                        const TextSpan(
+                          text: ', including health data processing and telemedicine terms.',
                         ),
                       ],
                     ),
@@ -225,7 +325,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                 // Register Button
                 PrimaryButton(
-                  label: 'Create Account',
+                  label: _accountCreated
+                      ? 'Retry Consent & Continue'
+                      : 'Create Account',
                   onPressed: _isLoading ? null : _handleRegister,
                   isLoading: _isLoading,
                   isFullWidth: true,

@@ -17,6 +17,10 @@ def register_patient(*, email: str, password: str, name: str = "", phone: str = 
     """Register a new patient user. Strictly enforces patient role."""
     email = email.strip().lower()
     phone = phone.strip() if phone else None
+    name = name.strip()
+
+    if name and User.objects.filter(name__iexact=name).exists():
+        raise ValidationError({"name": ["An account with this name already exists."]})
 
     if User.objects.filter(email=email).exists():
         raise ValidationError({"email": ["An account with this email address already exists."]})
@@ -27,7 +31,7 @@ def register_patient(*, email: str, password: str, name: str = "", phone: str = 
     user = User.objects.create_user(
         email=email,
         password=password,
-        name=name.strip(),
+        name=name,
         phone=phone,
         role=UserRole.PATIENT,
     )

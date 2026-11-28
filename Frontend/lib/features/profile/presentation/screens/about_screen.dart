@@ -12,15 +12,13 @@ class AboutScreen extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('About DermaCare'),
-      ),
+      appBar: AppBar(title: const Text('About DermaCare')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           children: [
             Image.asset(
-              'assets/images/logo/logo.png',
+              'assets/images/logo/dermacare_logo.png',
               height: 120,
               fit: BoxFit.contain,
             ),
@@ -39,21 +37,21 @@ class AboutScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            
+
             Text(
               'Your personalized skincare companion',
               style: theme.textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.lg),
-            
+
             Text(
               'DermaCare is Nepal\'s premier skincare and dermatology app, connecting you with expert dermatologists and providing comprehensive skin health management tools.',
               style: theme.textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.xl),
-            
+
             Container(
               padding: const EdgeInsets.all(AppSpacing.lg),
               decoration: BoxDecoration(
@@ -98,7 +96,7 @@ class AboutScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            
+
             Text(
               '© 2024 DermaCare Nepal Pvt. Ltd.',
               style: theme.textTheme.bodySmall?.copyWith(
@@ -113,13 +111,15 @@ class AboutScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            
+
             OutlinedButton.icon(
               icon: const Icon(Icons.language),
               label: const Text('Visit Website'),
               onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Opening www.dermacare.com.np...')),
+                  const SnackBar(
+                    content: Text('Opening www.dermacare.com.np...'),
+                  ),
                 );
               },
             ),
@@ -131,10 +131,7 @@ class AboutScreen extends StatelessWidget {
 }
 
 class _FeatureItem extends StatelessWidget {
-  const _FeatureItem({
-    required this.icon,
-    required this.text,
-  });
+  const _FeatureItem({required this.icon, required this.text});
 
   final IconData icon;
   final String text;
@@ -148,18 +145,9 @@ class _FeatureItem extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 20,
-            color: colorScheme.primary,
-          ),
+          Icon(icon, size: 20, color: colorScheme.primary),
           const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodyMedium,
-            ),
-          ),
+          Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
         ],
       ),
     );

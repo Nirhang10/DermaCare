@@ -89,11 +89,23 @@ def test_task_toggle_check_off_and_uncheck(api_client, patient_user):
     assert resp1.status_code == status.HTTP_200_OK
     assert resp1.json()["is_completed"] is True
     assert resp1.json()["date"] == get_local_kathmandu_date().isoformat()
+    current_url = reverse("api_v1:routines:current_routine")
+    current_resp = api_client.get(current_url)
+    assert current_resp.status_code == status.HTTP_200_OK
+    current_task = next(
+        task for task in current_resp.json()["tasks"] if task["id"] == str(first_task.id)
+    )
+    assert current_task["is_completed"] is True
 
     # 2. Toggle OFF
     resp2 = api_client.post(toggle_url)
     assert resp2.status_code == status.HTTP_200_OK
     assert resp2.json()["is_completed"] is False
+    current_resp = api_client.get(current_url)
+    current_task = next(
+        task for task in current_resp.json()["tasks"] if task["id"] == str(first_task.id)
+    )
+    assert current_task["is_completed"] is False
 
 
 @pytest.mark.django_db
@@ -124,6 +136,21 @@ def test_hydration_formula_and_daily_logging(api_client, patient_user):
     assert today_data["glassesCompleted"] == 2
     assert today_data["dailyGoal"] == 9
     assert len(today_data["timestamps"]) == 1
+
+
+@pytest.mark.django_db
+def test_patient_can_save_selected_hydration_goal(api_client, patient_user):
+    api_client.force_authenticate(user=patient_user)
+
+    response = api_client.put(
+        reverse("api_v1:hydration_goal_direct"),
+        {"daily_goal_glasses": 10},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["daily_goal_glasses"] == 10
+    assert response.json()["daily_goal_ml"] == 2500
 
 
 @pytest.mark.django_db

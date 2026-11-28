@@ -20,7 +20,9 @@ void main() async {
     ProviderScope(
       overrides: [
         if (prefs != null)
-          localStorageServiceProvider.overrideWithValue(LocalStorageService(prefs)),
+          localStorageServiceProvider.overrideWithValue(
+            LocalStorageService(prefs),
+          ),
       ],
       child: const DermaCareApp(),
     ),
@@ -42,7 +44,7 @@ class DermaCareApp extends ConsumerWidget {
       // Theme configuration
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system, // TODO: Make this user-configurable in M6
+      themeMode: ThemeMode.light,
       // Routing configuration
       routerConfig: router,
 

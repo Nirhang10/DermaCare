@@ -7,6 +7,7 @@ import urllib.request
 from typing import Any
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 
 from payments.gateways.base import BasePaymentGateway, PaymentVerificationResult
 
@@ -59,13 +60,11 @@ class KhaltiGatewayAdapter(BasePaymentGateway):
         try:
             with urllib.request.urlopen(req, timeout=10) as response:
                 res_data = json.loads(response.read().decode("utf-8"))
-        except Exception as exc:
+        except (urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
             logger.error("Khalti initiate failed: %s", exc)
-            # In offline or simulated sandbox environment, fallback gracefully to mock pidx
-            res_data = {
-                "pidx": f"mock_khalti_pidx_{attempt.attempt_reference}",
-                "payment_url": f"https://test-pay.khalti.com/?pidx=mock_{attempt.attempt_reference}",
-            }
+            raise ValidationError(
+                {"gateway": ["Unable to initialize Khalti checkout. Please try again later."]}
+            ) from exc
 
         pidx = res_data.get("pidx", attempt.attempt_reference)
 

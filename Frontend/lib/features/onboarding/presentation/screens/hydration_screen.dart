@@ -17,14 +17,13 @@ class HydrationScreen extends ConsumerStatefulWidget {
 }
 
 class _HydrationScreenState extends ConsumerState<HydrationScreen> {
-  int _dailyGoal = 8; // Default 8 glasses
+  int _dailyGoal = 8;
   bool _enableReminders = true;
-  TimeOfDay _reminderTime = const TimeOfDay(hour: 9, minute: 0);
 
   void _continue() {
     final hydrationProfile = HydrationProfile(
-      weightKg: 60.0, // Default weight, user can change in profile later
-      dailyGoalML: _dailyGoal * 250, // Convert glasses to ML
+      dailyGoalML: _dailyGoal * 250,
+      remindersEnabled: _enableReminders,
     );
 
     ref
@@ -177,32 +176,6 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                             ],
                           ),
                           if (_enableReminders) ...[
-                            const SizedBox(height: AppSpacing.md),
-                            const Divider(),
-                            const SizedBox(height: AppSpacing.md),
-                            Text(
-                              'First Reminder Time',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.access_time),
-                              label: Text(
-                                _reminderTime.format(context),
-                                style: theme.textTheme.titleMedium,
-                              ),
-                              onPressed: () async {
-                                final time = await showTimePicker(
-                                  context: context,
-                                  initialTime: _reminderTime,
-                                );
-                                if (time != null) {
-                                  setState(() => _reminderTime = time);
-                                }
-                              },
-                            ),
                             const SizedBox(height: AppSpacing.sm),
                             Text(
                               'We\'ll remind you every 2 hours during the day',
@@ -237,7 +210,7 @@ class _HydrationScreenState extends ConsumerState<HydrationScreen> {
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
-                            'Tip: Drinking 8 glasses (2L) of water daily helps maintain skin elasticity and flush out toxins',
+                            'Choose a daily goal that fits your needs. You can update it later from hydration tracking.',
                             style: theme.textTheme.bodySmall,
                           ),
                         ),

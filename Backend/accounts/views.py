@@ -14,6 +14,7 @@ from accounts.serializers import (
     ChangePasswordSerializer,
     CustomTokenObtainPairSerializer,
     CustomTokenRefreshSerializer,
+    DeleteAccountSerializer,
     EmailVerifyConfirmSerializer,
     LoginRequestSerializer,
     LogoutRequestSerializer,
@@ -191,6 +192,7 @@ class CurrentUserView(APIView):
     @extend_schema(
         summary="Permanently Delete Account & Photos",
         description="Permanently erases user database records and all facial photographs from storage.",
+        request=DeleteAccountSerializer,
         responses={
             200: inline_serializer(
                 name="AccountHardDeleteInlineResponse",
@@ -200,6 +202,11 @@ class CurrentUserView(APIView):
         tags=["Accounts"],
     )
     def delete(self, request):
+        serializer = DeleteAccountSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not request.user.check_password(serializer.validated_data["password"]):
+            raise ValidationError({"password": ["The password you entered is incorrect."]})
+
         from accounts.services import hard_delete_user_account
 
         result = hard_delete_user_account(request.user)

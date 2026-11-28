@@ -1,9 +1,8 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/storage/secure_storage_service.dart';
-import '../../../../core/utils/constants.dart';
+import '../../../../core/utils/result.dart';
 import '../../data/repositories/auth_repository.dart';
-import '../../data/repositories/fake_auth_repository.dart';
 import '../../data/repositories/real_auth_repository.dart';
 import '../../domain/models/auth_tokens_simple.dart';
 import '../../domain/models/login_request_simple.dart';
@@ -14,20 +13,24 @@ part 'auth_provider_simple.g.dart';
 /// Provider for auth repository
 @riverpod
 AuthRepository authRepository(Ref ref) {
-  if (FeatureFlags.enableMockData) {
-    return FakeAuthRepository(failureRate: 0.1);
-  }
   return RealAuthRepository();
 }
 
 /// Auth state
 class AuthState {
-  const AuthState({this.user, this.tokens, this.isLoading = false, this.error});
+  const AuthState({
+    this.user,
+    this.tokens,
+    this.isLoading = false,
+    this.error,
+    this.errorDetails,
+  });
 
   final User? user;
   final AuthTokens? tokens;
   final bool isLoading;
   final String? error;
+  final Map<String, dynamic>? errorDetails;
 
   bool get isAuthenticated => user != null && tokens != null;
   bool get needsOnboarding => user != null && user!.isOnboarded == false;
@@ -37,6 +40,7 @@ class AuthState {
     AuthTokens? tokens,
     bool? isLoading,
     String? error,
+    Map<String, dynamic>? errorDetails,
     bool clearUser = false,
     bool clearTokens = false,
     bool clearError = false,
@@ -46,6 +50,7 @@ class AuthState {
       tokens: clearTokens ? null : (tokens ?? this.tokens),
       isLoading: isLoading ?? this.isLoading,
       error: clearError ? null : (error ?? this.error),
+      errorDetails: clearError ? null : (errorDetails ?? this.errorDetails),
     );
   }
 }
@@ -68,21 +73,21 @@ class Auth extends _$Auth {
       LoginRequest(phone: phone, password: password),
     );
 
-    result.fold(
-      onSuccess: (data) async {
-        print('✅ Auth: Login successful');
+    switch (result) {
+      case Success(value: final data):
         final (user, tokens) = data;
         await _secureStorage.saveAccessToken(tokens.accessToken);
         await _secureStorage.saveRefreshToken(tokens.refreshToken);
         await _secureStorage.saveUserId(user.id);
         state = AuthState(user: user, tokens: tokens);
-        print('✅ Auth: State updated, user: ${user.name}');
-      },
-      onError: (failure) {
+      case Error(failure: final failure):
         print('❌ Auth: Login failed - ${failure.message}');
-        state = state.copyWith(isLoading: false, error: failure.message);
-      },
-    );
+        state = state.copyWith(
+          isLoading: false,
+          error: failure.message,
+          errorDetails: failure.details,
+        );
+    }
   }
 
   Future<void> register(
@@ -102,24 +107,56 @@ class Auth extends _$Auth {
       ),
     );
 
-    result.fold(
-      onSuccess: (data) async {
+    switch (result) {
+      case Success(value: final data):
         final (user, tokens) = data;
         await _secureStorage.saveAccessToken(tokens.accessToken);
         await _secureStorage.saveRefreshToken(tokens.refreshToken);
         await _secureStorage.saveUserId(user.id);
         state = AuthState(user: user, tokens: tokens);
-      },
-      onError: (failure) {
-        state = state.copyWith(isLoading: false, error: failure.message);
-      },
+      case Error(failure: final failure):
+        state = state.copyWith(
+          isLoading: false,
+          error: failure.message,
+          errorDetails: failure.details,
+        );
+    }
+  }
+
+  Future<Result<User>> updateProfile({
+    String? name,
+    String? phone,
+    DateTime? dateOfBirth,
+  }) async {
+    final result = await _repository.updateProfile(
+      name: name,
+      phone: phone,
+      dateOfBirth: dateOfBirth,
     );
+
+    switch (result) {
+      case Success(value: final user):
+        state = state.copyWith(user: user);
+      case Error():
+        break;
+    }
+
+    return result;
   }
 
   Future<void> logout() async {
     await _repository.logout();
     await _secureStorage.clearAll();
     state = const AuthState();
+  }
+
+  Future<Result<void>> deleteAccount(String password) async {
+    final result = await _repository.deleteAccount(password);
+    if (result.isSuccess) {
+      await _secureStorage.clearAll();
+      state = const AuthState();
+    }
+    return result;
   }
 
   void clearError() {

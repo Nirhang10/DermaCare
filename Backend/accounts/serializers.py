@@ -1,9 +1,25 @@
 """Serializers for accounts authentication, profile, password, and tokens."""
 
+import re
+
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 
 from accounts.models import User
+
+
+def validate_strong_password(value):
+    errors = []
+    if len(value) <= 8:
+        errors.append("Password must be more than 8 characters.")
+    if not re.search(r"[0-9]", value):
+        errors.append("Password must contain at least one number.")
+    if not re.search(r"[^A-Za-z0-9\s]", value):
+        errors.append("Password must contain at least one special character.")
+    if len(value) > 128:
+        errors.append("Password must be less than 128 characters.")
+    if errors:
+        raise serializers.ValidationError(errors)
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -39,7 +55,7 @@ class RegisterRequestSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, allow_blank=True)
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     name = serializers.CharField(max_length=255, required=False, default="", allow_blank=True)
-    password = serializers.CharField(min_length=8, write_only=True)
+    password = serializers.CharField(write_only=True, validators=[validate_strong_password])
 
     def validate(self, attrs):
         email = attrs.get("email", "").strip()
@@ -99,7 +115,11 @@ class UpdateProfileSerializer(serializers.ModelSerializer):
 
 class ChangePasswordSerializer(serializers.Serializer):
     current_password = serializers.CharField(write_only=True)
-    new_password = serializers.CharField(min_length=8, write_only=True)
+    new_password = serializers.CharField(write_only=True, validators=[validate_strong_password])
+
+
+class DeleteAccountSerializer(serializers.Serializer):
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
 
 
 class PasswordResetRequestSerializer(serializers.Serializer):
@@ -108,7 +128,7 @@ class PasswordResetRequestSerializer(serializers.Serializer):
 
 class PasswordResetConfirmSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=64, help_text="6-digit reset code or token")
-    new_password = serializers.CharField(min_length=8, write_only=True)
+    new_password = serializers.CharField(write_only=True, validators=[validate_strong_password])
 
 
 class EmailVerifyConfirmSerializer(serializers.Serializer):

@@ -2,9 +2,11 @@
 
 import json
 from unittest.mock import MagicMock, patch
+from urllib.error import URLError
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -115,6 +117,23 @@ def test_esewa_initiate_generates_valid_hmac_signature(user, pending_membership)
         product_code="EPAYTEST",
     )
     assert form_fields["signature"] == expected_sig
+
+
+@pytest.mark.django_db
+def test_khalti_initiate_failure_does_not_return_mock_checkout(user, pending_membership):
+    order = create_payment_order(
+        user=user,
+        amount_paisa=39900,
+        membership=pending_membership,
+    )
+
+    with patch("urllib.request.urlopen", side_effect=URLError("gateway unavailable")):
+        with pytest.raises(ValidationError, match="Unable to initialize Khalti checkout"):
+            initiate_payment_checkout(
+                order=order,
+                gateway_name=GatewayChoice.KHALTI,
+                return_url="https://dermacare.np/callback",
+            )
 
 
 @pytest.mark.django_db

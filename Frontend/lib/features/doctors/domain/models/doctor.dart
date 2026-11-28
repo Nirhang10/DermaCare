@@ -47,9 +47,11 @@ class Doctor {
     this.photoUrl,
     this.hospital,
     this.about,
-    this.languages = const ['English', 'Nepali'],
+    this.languages = const [],
     this.isAvailableToday = false,
+    this.isVerified = false,
     this.nextAvailableDate,
+    this.specialtyLabel,
   });
 
   final String id;
@@ -66,7 +68,11 @@ class Doctor {
   final String? about;
   final List<String> languages;
   final bool isAvailableToday;
+  final bool isVerified;
   final DateTime? nextAvailableDate;
+  final String? specialtyLabel;
+
+  String get specialtyText => specialtyLabel ?? specialty.displayName;
 
   String get experienceText => '$experience+ years';
   String get feeText => 'Rs $consultationFee';
@@ -88,7 +94,9 @@ class Doctor {
     String? about,
     List<String>? languages,
     bool? isAvailableToday,
+    bool? isVerified,
     DateTime? nextAvailableDate,
+    String? specialtyLabel,
   }) {
     return Doctor(
       id: id ?? this.id,
@@ -105,52 +113,9 @@ class Doctor {
       about: about ?? this.about,
       languages: languages ?? this.languages,
       isAvailableToday: isAvailableToday ?? this.isAvailableToday,
+      isVerified: isVerified ?? this.isVerified,
       nextAvailableDate: nextAvailableDate ?? this.nextAvailableDate,
-    );
-  }
-}
-
-/// Doctor review
-class DoctorReview {
-  const DoctorReview({
-    required this.id,
-    required this.doctorId,
-    required this.userId,
-    required this.userName,
-    required this.rating,
-    required this.comment,
-    required this.createdAt,
-    this.response,
-  });
-
-  final String id;
-  final String doctorId;
-  final String userId;
-  final String userName;
-  final int rating; // 1-5
-  final String comment;
-  final DateTime createdAt;
-  final String? response; // Doctor's response
-
-  DoctorReview copyWith({
-    String? id,
-    String? doctorId,
-    String? userId,
-    String? userName,
-    int? rating,
-    String? comment,
-    DateTime? createdAt,
-    String? response,
-  }) {
-    return DoctorReview(
-      id: id ?? this.id,
-      doctorId: doctorId ?? this.doctorId,
-      userId: userId ?? this.userId,
-      userName: userName ?? this.userName,
-      rating: rating ?? this.rating,
-      comment: comment ?? this.comment,
-      createdAt: createdAt ?? this.createdAt,
-      response: response ?? this.response,
+      specialtyLabel: specialtyLabel ?? this.specialtyLabel,
     );
   }
 }

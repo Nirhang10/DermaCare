@@ -3,21 +3,20 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
-import '../../domain/models/membership_tier.dart';
+import '../../domain/models/membership_data.dart';
 
-/// Payment success screen
 class PaymentSuccessScreen extends StatelessWidget {
-  const PaymentSuccessScreen({
-    required this.tier,
-    super.key,
-  });
+  const PaymentSuccessScreen({required this.confirmation, super.key});
 
-  final MembershipTier tier;
+  final MembershipPurchaseConfirmation confirmation;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final membership = confirmation.membership;
+    final endDate = membership.endDate;
+    final amount = confirmation.amountPaisa / 100;
 
     return Scaffold(
       body: SafeArea(
@@ -26,25 +25,10 @@ class PaymentSuccessScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Success Icon
-              Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.check_circle,
-                  size: 80,
-                  color: colorScheme.primary,
-                ),
-              ),
+              Icon(Icons.check_circle, size: 96, color: colorScheme.primary),
               const SizedBox(height: AppSpacing.xl),
-
-              // Success Message
               Text(
-                'Payment Successful!',
+                'Payment Verified',
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -52,108 +36,51 @@ class PaymentSuccessScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Welcome to ${tier.displayName}',
+                membership.plan.name,
                 style: theme.textTheme.titleLarge?.copyWith(
                   color: colorScheme.primary,
                 ),
-                textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.lg),
-
-              // Details
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.large),
-                ),
-                child: Column(
-                  children: [
-                    _InfoRow(
-                      label: 'Plan',
-                      value: tier.displayName,
-                    ),
-                    const Divider(height: AppSpacing.lg),
-                    _InfoRow(
-                      label: 'Amount Paid',
-                      value: tier.priceDisplay,
-                    ),
-                    if (tier.isSubscription) ...[
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    children: [
+                      _InfoRow(
+                        label: 'Amount verified',
+                        value:
+                            '${membership.plan.currency} ${amount.toStringAsFixed(2)}',
+                      ),
                       const Divider(height: AppSpacing.lg),
                       _InfoRow(
-                        label: 'Next Billing',
-                        value: _getNextBillingDate(),
+                        label: 'Membership status',
+                        value: membership.status,
+                      ),
+                      if (endDate != null) ...[
+                        const Divider(height: AppSpacing.lg),
+                        _InfoRow(
+                          label: 'Valid until',
+                          value:
+                              '${endDate.day}/${endDate.month}/${endDate.year}',
+                        ),
+                      ],
+                      const Divider(height: AppSpacing.lg),
+                      _InfoRow(
+                        label: 'Transaction reference',
+                        value:
+                            confirmation.gatewayTransactionId ??
+                            confirmation.attemptReference,
                       ),
                     ],
-                    const Divider(height: AppSpacing.lg),
-                    _InfoRow(
-                      label: 'Transaction ID',
-                      value: 'TXN${DateTime.now().millisecondsSinceEpoch}',
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-
-              // Benefits
-              Text(
-                'What you get:',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ...tier.features.take(3).map(
-                    (feature) => Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.check_circle_outline,
-                            size: 20,
-                            color: colorScheme.primary,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              feature,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              if (tier.features.length > 3)
-                Text(
-                  'and ${tier.features.length - 3} more...',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
                   ),
                 ),
+              ),
               const Spacer(),
-
-              // CTA Buttons
               PrimaryButton(
                 label: 'Go to Home',
                 onPressed: () => context.go('/home'),
                 isFullWidth: true,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              OutlinedButton(
-                onPressed: () {
-                  // TODO: Show receipt/invoice
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Receipt sent to your email'),
-                    ),
-                  );
-                },
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                ),
-                child: const Text('View Receipt'),
               ),
             ],
           ),
@@ -161,18 +88,10 @@ class PaymentSuccessScreen extends StatelessWidget {
       ),
     );
   }
-
-  String _getNextBillingDate() {
-    final nextMonth = DateTime.now().add(const Duration(days: 30));
-    return '${nextMonth.day}/${nextMonth.month}/${nextMonth.year}';
-  }
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.label,
-    required this.value,
-  });
+  const _InfoRow({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -180,21 +99,17 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-        Text(
-          value,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.bold,
+        Text(label, style: theme.textTheme.bodyMedium),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ],

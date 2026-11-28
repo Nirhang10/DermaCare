@@ -12,16 +12,17 @@ import 'auth_repository.dart';
 /// Production authentication repository connecting to the Django DRF backend
 class RealAuthRepository implements AuthRepository {
   RealAuthRepository({Dio? dio, SecureStorageService? secureStorage})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: ApiConstants.baseUrl,
-                connectTimeout: ApiConstants.connectTimeout,
-                receiveTimeout: ApiConstants.receiveTimeout,
-                headers: {'Content-Type': 'application/json'},
-              ),
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: ApiConstants.baseUrl,
+              connectTimeout: ApiConstants.connectTimeout,
+              receiveTimeout: ApiConstants.receiveTimeout,
+              headers: {'Content-Type': 'application/json'},
             ),
-        _secureStorage = secureStorage ?? SecureStorageService();
+          ),
+      _secureStorage = secureStorage ?? SecureStorageService();
 
   final Dio _dio;
   final SecureStorageService _secureStorage;
@@ -186,7 +187,7 @@ class RealAuthRepository implements AuthRepository {
   @override
   Future<Result<User>> updateProfile({
     String? name,
-    String? email,
+    String? phone,
     DateTime? dateOfBirth,
   }) async {
     try {
@@ -195,7 +196,7 @@ class RealAuthRepository implements AuthRepository {
         '/auth/me/',
         data: {
           if (name != null) 'name': name,
-          if (email != null) 'email': email,
+          if (phone != null) 'phone': phone,
           if (dateOfBirth != null)
             'date_of_birth': dateOfBirth.toIso8601String().split('T').first,
         },
@@ -264,11 +265,7 @@ class RealAuthRepository implements AuthRepository {
     try {
       await _dio.post(
         '/auth/password/reset/confirm/',
-        data: {
-          'identifier': phone,
-          'code': code,
-          'new_password': newPassword,
-        },
+        data: {'identifier': phone, 'code': code, 'new_password': newPassword},
       );
       return Result.success(null);
     } on DioException catch (e) {
@@ -301,6 +298,7 @@ class RealAuthRepository implements AuthRepository {
           return Failure(
             message: errMap['message']?.toString() ?? 'Operation failed',
             code: errMap['code']?.toString() ?? 'error',
+            details: _errorDetails(errMap['details']),
           );
         }
         if (data.containsKey('message')) {
@@ -322,12 +320,16 @@ class RealAuthRepository implements AuthRepository {
 
     if (e.type == DioExceptionType.connectionError) {
       return const Failure(
-        message:
-            'Cannot connect to backend server at http://127.0.0.1:8000/. Ensure backend is running.',
+        message: 'Cannot connect to backend server at http://127.0.0.1:8000/. Ensure backend is running.',
         code: 'connection_error',
       );
     }
 
     return Failure(message: e.message ?? 'Network error occurred');
+  }
+
+  Map<String, dynamic>? _errorDetails(Object? value) {
+    if (value is! Map) return null;
+    return value.map((key, value) => MapEntry(key.toString(), value));
   }
 }

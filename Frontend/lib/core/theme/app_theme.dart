@@ -161,6 +161,7 @@ class AppTheme {
       centerTitle: false,
       backgroundColor: colorScheme.surface,
       foregroundColor: colorScheme.onSurface,
+      surfaceTintColor: Colors.transparent,
       titleTextStyle: _textTheme.titleLarge?.copyWith(
         color: colorScheme.onSurface,
       ),
@@ -170,7 +171,7 @@ class AppTheme {
   /// Bottom Navigation Bar Theme
   static BottomNavigationBarThemeData _bottomNavTheme(ColorScheme colorScheme) {
     return BottomNavigationBarThemeData(
-      elevation: AppElevation.level3,
+      elevation: 8,
       backgroundColor: colorScheme.surface,
       selectedItemColor: colorScheme.primary,
       unselectedItemColor: colorScheme.onSurfaceVariant,
@@ -195,7 +196,7 @@ class AppTheme {
         ),
         minimumSize: const Size(0, kMinTouchTargetSize),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.medium),
+          borderRadius: BorderRadius.circular(AppRadius.full),
         ),
         textStyle: _textTheme.labelLarge,
       ),
@@ -215,7 +216,7 @@ class AppTheme {
         ),
         minimumSize: const Size(0, kMinTouchTargetSize),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.medium),
+          borderRadius: BorderRadius.circular(AppRadius.full),
         ),
         textStyle: _textTheme.labelLarge,
       ),
@@ -234,7 +235,7 @@ class AppTheme {
         ),
         minimumSize: const Size(0, kMinTouchTargetSize),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.medium),
+          borderRadius: BorderRadius.circular(AppRadius.full),
         ),
         textStyle: _textTheme.labelLarge,
       ),
@@ -245,14 +246,14 @@ class AppTheme {
   static InputDecorationTheme _inputDecorationTheme(ColorScheme colorScheme) {
     return InputDecorationTheme(
       filled: true,
-      fillColor: colorScheme.surfaceContainerHighest,
+      fillColor: colorScheme.surface,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.medium),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: colorScheme.outline),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.medium),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: colorScheme.outline),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.medium),
@@ -279,11 +280,12 @@ class AppTheme {
   /// Card Theme
   static CardThemeData _cardTheme(ColorScheme colorScheme) {
     return CardThemeData(
-      elevation: AppElevation.level1,
+      elevation: 0,
       color: colorScheme.surface,
       surfaceTintColor: colorScheme.surfaceTint,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.medium),
+        side: BorderSide(color: colorScheme.outlineVariant),
       ),
       margin: const EdgeInsets.all(AppSpacing.sm),
     );

@@ -5,7 +5,8 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../domain/models/doctor.dart';
 import '../../domain/models/appointment.dart';
-import '../../data/repositories/fake_doctors_repository.dart';
+import '../../data/repositories/appointment_repository.dart';
+import '../../data/repositories/doctor_repository.dart';
 
 /// Appointment booking screen with calendar and time slots
 class AppointmentBookingScreen extends StatefulWidget {
@@ -21,7 +22,8 @@ class AppointmentBookingScreen extends StatefulWidget {
 }
 
 class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
-  final _repository = FakeDoctorsRepository();
+  final _doctorRepository = DoctorRepository();
+  final _appointmentRepository = AppointmentRepository();
   final _symptomsController = TextEditingController();
   
   Doctor? _doctor;
@@ -30,7 +32,9 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
   List<TimeSlot> _availableSlots = [];
   AppointmentType _selectedType = AppointmentType.video;
   bool _isLoading = true;
+  bool _isLoadingSlots = false;
   bool _isBooking = false;
+  String? _error;
 
   @override
   void initState() {
@@ -47,23 +51,53 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
 
-    final doctor = await _repository.getDoctor(widget.doctorId);
-    final slots = await _repository.getAvailableSlots(widget.doctorId, _selectedDate);
-
-    setState(() {
-      _doctor = doctor;
-      _availableSlots = slots;
-      _isLoading = false;
-    });
+    try {
+      final doctor = await _doctorRepository.getDoctor(widget.doctorId);
+      final slots = await _doctorRepository.getAvailableSlots(
+        widget.doctorId,
+        _selectedDate,
+      );
+      if (!mounted) return;
+      setState(() {
+        _doctor = doctor;
+        _availableSlots = slots;
+        _error = null;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _isLoading = false;
+      });
+    }
   }
 
   Future<void> _loadSlots(DateTime date) async {
-    final slots = await _repository.getAvailableSlots(widget.doctorId, date);
     setState(() {
+      _isLoadingSlots = true;
+      _error = null;
       _selectedDate = date;
-      _availableSlots = slots;
       _selectedSlot = null;
     });
+    try {
+      final slots = await _doctorRepository.getAvailableSlots(
+        widget.doctorId,
+        date,
+      );
+      if (!mounted) return;
+      setState(() {
+        _availableSlots = slots;
+        _isLoadingSlots = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _availableSlots = [];
+        _isLoadingSlots = false;
+      });
+    }
   }
 
   Future<void> _bookAppointment() async {
@@ -72,9 +106,8 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
     setState(() => _isBooking = true);
 
     try {
-      final appointment = await _repository.bookAppointment(
-        doctorId: widget.doctorId,
-        dateTime: _selectedSlot!.startTime,
+      final appointment = await _appointmentRepository.bookAppointment(
+        slotId: _selectedSlot!.id,
         type: _selectedType,
         symptoms: _symptomsController.text.isEmpty ? null : _symptomsController.text,
       );
@@ -83,6 +116,12 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
 
       // Navigate to confirmation
       context.go('/appointments/${appointment.id}/confirmed', extra: appointment);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to book appointment: $error')),
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _isBooking = false);
@@ -95,10 +134,35 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    if (_isLoading || _doctor == null) {
+    if (_isLoading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Book Appointment')),
         body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_error != null && _doctor == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Book Appointment')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Unable to load booking data: $_error', textAlign: TextAlign.center),
+                const SizedBox(height: AppSpacing.md),
+                FilledButton(onPressed: _loadData, child: const Text('Retry')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (_doctor == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Book Appointment')),
+        body: const Center(child: Text('Doctor not found')),
       );
     }
 
@@ -125,12 +189,17 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                           CircleAvatar(
                             radius: 24,
                             backgroundColor: colorScheme.primaryContainer,
-                            child: Text(
-                              doctor.name.substring(4, 6).toUpperCase(),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: colorScheme.primary,
-                              ),
-                            ),
+                            backgroundImage: doctor.photoUrl == null
+                                ? null
+                                : NetworkImage(doctor.photoUrl!),
+                            child: doctor.photoUrl == null
+                                ? Text(
+                                    _initials(doctor.name),
+                                    style: theme.textTheme.titleMedium?.copyWith(
+                                      color: colorScheme.primary,
+                                    ),
+                                  )
+                                : null,
                           ),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
@@ -144,7 +213,7 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                                   ),
                                 ),
                                 Text(
-                                  doctor.specialty.displayName,
+                                  doctor.specialtyText,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
                                   ),
@@ -207,7 +276,8 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: 7,
-                      separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(width: AppSpacing.sm),
                       itemBuilder: (context, index) {
                         final date = DateTime.now().add(Duration(days: index));
                         final isSelected = _selectedDate.year == date.year &&
@@ -232,7 +302,21 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  if (_availableSlots.isEmpty)
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Text(
+                        'Unable to load slots: $_error',
+                        style: TextStyle(color: colorScheme.error),
+                        textAlign: TextAlign.center,
+                      ),
+                    )
+                  else if (_isLoadingSlots)
+                    const Padding(
+                      padding: EdgeInsets.all(AppSpacing.md),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_availableSlots.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(AppSpacing.lg),
                       child: Text(
@@ -250,7 +334,7 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                       children: _availableSlots.map((slot) {
                         return _TimeSlotChip(
                           slot: slot,
-                          isSelected: _selectedSlot == slot,
+                          isSelected: _selectedSlot?.id == slot.id,
                           onTap: slot.isAvailable
                               ? () => setState(() => _selectedSlot = slot)
                               : null,
@@ -320,7 +404,11 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
                   ],
                   PrimaryButton(
                     label: 'Confirm Booking',
-                    onPressed: _selectedSlot == null || _isBooking ? null : _bookAppointment,
+                    onPressed: _selectedSlot == null ||
+                            _selectedSlot!.id.isEmpty ||
+                            _isBooking
+                        ? null
+                        : _bookAppointment,
                     isLoading: _isBooking,
                     isFullWidth: true,
                   ),
@@ -331,6 +419,12 @@ class _AppointmentBookingScreenState extends State<AppointmentBookingScreen> {
         ],
       ),
     );
+  }
+
+  String _initials(String name) {
+    final words = name.replaceFirst(RegExp(r'^Dr\.?\s*'), '').split(' ');
+    if (words.isEmpty || words.first.isEmpty) return '?';
+    return words.first[0].toUpperCase();
   }
 }
 

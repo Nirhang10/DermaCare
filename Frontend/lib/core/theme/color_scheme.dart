@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'app_colors.dart';
 
 /// DermaCare Explicit Material 3 Color Schemes
@@ -13,16 +14,16 @@ const ColorScheme lightColorScheme = ColorScheme(
   primaryContainer: AppColors.lightPrimaryContainer,
   onPrimaryContainer: AppColors.lightOnPrimaryContainer,
 
-  // Secondary: Subtle Emerald Accent
+  // Secondary: Bright Mint Accent
   secondary: AppColors.lightSecondary,
   onSecondary: AppColors.lightOnSecondary,
-  secondaryContainer: Color(0xFFE4F2EB),
-  onSecondaryContainer: Color(0xFF0F362C),
+  secondaryContainer: Color(0xFFE2F8E9),
+  onSecondaryContainer: Color(0xFF28583D),
 
-  // Tertiary: Warm Gold Accent
-  tertiary: AppColors.lightGoldText,
-  onTertiary: AppColors.lightOnPrimary,
-  tertiaryContainer: Color(0xFFFBF1DD),
+  // Tertiary: Bright Warm Gold Accent
+  tertiary: AppColors.lightGold,
+  onTertiary: Color(0xFF4A3409),
+  tertiaryContainer: Color(0xFFFFF3CE),
   onTertiaryContainer: Color(0xFF4A3409),
 
   // Error & Status
@@ -59,17 +60,17 @@ const ColorScheme darkColorScheme = ColorScheme(
   primaryContainer: AppColors.darkPrimaryContainer,
   onPrimaryContainer: AppColors.darkOnPrimaryContainer,
 
-  // Secondary: Soft Mint Accent
+  // Secondary: Luminous Mint Accent
   secondary: AppColors.darkSecondary,
   onSecondary: AppColors.darkOnSecondary,
-  secondaryContainer: Color(0xFF17382F),
-  onSecondaryContainer: Color(0xFFBCE7D6),
+  secondaryContainer: Color(0xFF244637),
+  onSecondaryContainer: Color(0xFFC9F0DB),
 
   // Tertiary: Champagne Gold Accent
   tertiary: AppColors.darkGold,
   onTertiary: AppColors.darkOnPrimary,
-  tertiaryContainer: Color(0xFF3F3218),
-  onTertiaryContainer: Color(0xFFF6DDA6),
+  tertiaryContainer: Color(0xFF493B20),
+  onTertiaryContainer: Color(0xFFFFE6AD),
 
   // Error
   error: AppColors.darkError,

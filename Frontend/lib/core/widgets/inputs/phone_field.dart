@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../utils/validators.dart';
 import 'dermacare_text_field.dart';
 
@@ -12,6 +13,7 @@ class PhoneField extends StatelessWidget {
     this.onSubmitted,
     this.textInputAction,
     this.enabled = true,
+    this.validator,
   });
 
   final TextEditingController controller;
@@ -19,6 +21,7 @@ class PhoneField extends StatelessWidget {
   final void Function(String)? onSubmitted;
   final TextInputAction? textInputAction;
   final bool enabled;
+  final String? Function(String?)? validator;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +29,7 @@ class PhoneField extends StatelessWidget {
       label: 'Phone Number',
       hint: '98XXXXXXXX',
       controller: controller,
-      validator: Validators.phone,
+      validator: validator ?? Validators.phone,
       keyboardType: TextInputType.phone,
       textInputAction: textInputAction ?? TextInputAction.next,
       enabled: enabled,

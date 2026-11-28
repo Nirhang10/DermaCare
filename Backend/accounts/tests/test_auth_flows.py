@@ -81,6 +81,65 @@ def test_duplicate_registration_fails(api_client, existing_user):
 
 
 @pytest.mark.django_db
+def test_duplicate_registration_returns_name_field_error(api_client, existing_user):
+    response = api_client.post(
+        reverse("api_v1:accounts:register"),
+        {
+            "email": "different@example.com",
+            "phone": "9809999999",
+            "name": "  existing user ",
+            "password": "Password123!",
+        },
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["error"]["details"]["name"] == [
+        "An account with this name already exists."
+    ]
+
+
+@pytest.mark.django_db
+def test_duplicate_registration_returns_phone_field_error(api_client, existing_user):
+    response = api_client.post(
+        reverse("api_v1:accounts:register"),
+        {
+            "email": "different@example.com",
+            "phone": existing_user.phone,
+            "name": "Different User",
+            "password": "Password123!",
+        },
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["error"]["details"]["phone"] == [
+        "An account with this phone number already exists."
+    ]
+
+
+@pytest.mark.django_db
+def test_registration_rejects_password_shorter_than_eight_characters(api_client):
+    response = api_client.post(
+        reverse("api_v1:accounts:register"),
+        {
+            "email": "short-password@example.com",
+            "phone": "9809999999",
+            "name": "Test User",
+            "password": "short",
+        },
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["error"]["details"]["password"] == [
+        "Password must be more than 8 characters.",
+        "Password must contain at least one number.",
+        "Password must contain at least one special character.",
+    ]
+
+
+@pytest.mark.django_db
 def test_login_with_phone_and_email(api_client, existing_user):
     login_url = reverse("api_v1:accounts:login")
 
@@ -171,6 +230,19 @@ def test_change_password(api_client, existing_user):
         format="json",
     )
     assert fail_resp.status_code == status.HTTP_400_BAD_REQUEST
+    assert fail_resp.json()["error"]["details"]["current_password"] == [
+        "Current password is incorrect."
+    ]
+
+    weak_password_resp = api_client.post(
+        change_url,
+        {"current_password": "ValidPassword123!", "new_password": "password"},
+        format="json",
+    )
+    assert weak_password_resp.status_code == status.HTTP_400_BAD_REQUEST
+    assert "Password must contain at least one number." in weak_password_resp.json()[
+        "error"
+    ]["details"]["new_password"]
 
     # Correct current password
     ok_resp = api_client.post(

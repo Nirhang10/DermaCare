@@ -4,14 +4,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/buttons/primary_button.dart';
 import '../../domain/models/doctor.dart';
-import '../../data/repositories/fake_doctors_repository.dart';
+import '../../data/repositories/doctor_repository.dart';
 
 /// Doctor profile screen with details and reviews
 class DoctorProfileScreen extends StatefulWidget {
-  const DoctorProfileScreen({
-    required this.doctorId,
-    super.key,
-  });
+  const DoctorProfileScreen({required this.doctorId, super.key});
 
   final String doctorId;
 
@@ -20,10 +17,10 @@ class DoctorProfileScreen extends StatefulWidget {
 }
 
 class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
-  final _repository = FakeDoctorsRepository();
+  final _repository = DoctorRepository();
   Doctor? _doctor;
-  List<DoctorReview> _reviews = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -34,14 +31,21 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   Future<void> _loadDoctorData() async {
     setState(() => _isLoading = true);
 
-    final doctor = await _repository.getDoctor(widget.doctorId);
-    final reviews = await _repository.getDoctorReviews(widget.doctorId);
-
-    setState(() {
-      _doctor = doctor;
-      _reviews = reviews;
-      _isLoading = false;
-    });
+    try {
+      final doctor = await _repository.getDoctor(widget.doctorId);
+      if (!mounted) return;
+      setState(() {
+        _doctor = doctor;
+        _error = null;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -53,6 +57,31 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
       return Scaffold(
         appBar: AppBar(),
         body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_error != null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Unable to load doctor: $_error',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                FilledButton(
+                  onPressed: _loadDoctorData,
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 
@@ -104,12 +133,16 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         CircleAvatar(
                           radius: 48,
                           backgroundColor: colorScheme.primary,
-                          child: Text(
-                            doctor.name.substring(4, 6).toUpperCase(),
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              color: colorScheme.onPrimary,
-                            ),
-                          ),
+                          backgroundImage: doctor.photoUrl == null
+                              ? null
+                              : NetworkImage(doctor.photoUrl!),
+                          child: doctor.photoUrl == null
+                              ? Text(
+                                  _initials(doctor.name),
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(color: colorScheme.onPrimary),
+                                )
+                              : null,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         Text(
@@ -121,7 +154,7 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          doctor.specialty.displayName,
+                          doctor.specialtyText,
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: colorScheme.primary,
                           ),
@@ -164,7 +197,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                   // Hospital
                   if (doctor.hospital != null)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
                       child: _InfoCard(
                         icon: Icons.local_hospital_outlined,
                         title: 'Hospital',
@@ -177,7 +212,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                   // About
                   if (doctor.about != null)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
                       child: _InfoCard(
                         icon: Icons.info_outline,
                         title: 'About',
@@ -189,7 +226,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
 
                   // Languages
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
                     child: _InfoCard(
                       icon: Icons.language,
                       title: 'Languages',
@@ -201,7 +240,9 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
 
                   // Consultation Fee
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
                     child: _InfoCard(
                       icon: Icons.payment,
                       title: 'Consultation Fee',
@@ -210,55 +251,6 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
                   ),
 
                   const SizedBox(height: AppSpacing.lg),
-
-                  // Reviews Section
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Patient Reviews (${_reviews.length})',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        if (_reviews.length > 3)
-                          TextButton(
-                            onPressed: () {
-                              // TODO: Show all reviews
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('All reviews coming soon')),
-                              );
-                            },
-                            child: const Text('See All'),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-
-                  if (_reviews.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Text(
-                        'No reviews yet',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    )
-                  else
-                    ..._reviews.take(3).map(
-                          (review) => Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.sm,
-                            ),
-                            child: _ReviewCard(review: review),
-                          ),
-                        ),
 
                   const SizedBox(height: AppSpacing.xl),
                 ],
@@ -292,6 +284,12 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
         ],
       ),
     );
+  }
+
+  String _initials(String name) {
+    final words = name.replaceFirst(RegExp(r'^Dr\.?\s*'), '').split(' ');
+    if (words.isEmpty || words.first.isEmpty) return '?';
+    return words.first[0].toUpperCase();
   }
 }
 
@@ -369,10 +367,7 @@ class _InfoCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    content,
-                    style: theme.textTheme.bodyMedium,
-                  ),
+                  Text(content, style: theme.textTheme.bodyMedium),
                 ],
               ),
             ),
@@ -380,117 +375,5 @@ class _InfoCard extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Review card widget
-class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review});
-
-  final DoctorReview review;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: colorScheme.primaryContainer,
-                  child: Text(
-                    review.userName[0].toUpperCase(),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        review.userName,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          ...List.generate(
-                            5,
-                            (index) => Icon(
-                              index < review.rating ? Icons.star : Icons.star_border,
-                              size: 14,
-                              color: Colors.amber[700],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  _formatDate(review.createdAt),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              review.comment,
-              style: theme.textTheme.bodyMedium,
-            ),
-            if (review.response != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(AppRadius.small),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Doctor\'s Response:',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      review.response!,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final diff = now.difference(date).inDays;
-
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    if (diff < 7) return '$diff days ago';
-    if (diff < 30) return '${(diff / 7).floor()} weeks ago';
-    return '${(diff / 30).floor()} months ago';
   }
 }
